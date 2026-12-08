@@ -6,24 +6,34 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#111418">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
 <title>会議メモ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
-  html,body{margin:0;height:100%;background:#111418;color:#e9edf1;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP","Yu Gothic UI","BIZ UDPGothic","Meiryo UI",Meiryo,"Segoe UI","IPAexGothic","IPAGothic",sans-serif}
+  /* アプリ本体と同じ白黒(shadcn/ui の neutral)。端末のライト/ダークに合わせる */
+  :root{color-scheme:light dark;--bg:#ffffff;--fg:#0a0a0a;--muted:#737373;--border:#e5e5e5;--field:#ffffff;--primary:#171717;--on-primary:#fafafa;--ring:#a3a3a3;--error:#dc2626}
+  @media (prefers-color-scheme: dark){:root{--bg:#0a0a0a;--fg:#fafafa;--muted:#a3a3a3;--border:#262626;--field:#171717;--primary:#e5e5e5;--on-primary:#171717;--ring:#737373;--error:#f87171}}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP","Yu Gothic UI","BIZ UDPGothic","Meiryo UI",Meiryo,"Segoe UI","IPAexGothic","IPAGothic",sans-serif}
   form{max-width:340px;margin:22vh auto 0;padding:0 20px;display:flex;flex-direction:column;gap:12px}
-  input,button{font:inherit;font-size:17px;padding:12px;border-radius:10px;border:1px solid #2a313a;background:#1b2027;color:#e9edf1}
-  button{background:#ff4d4f;border-color:#ff4d4f;color:#fff;font-weight:700}
-  label{font-size:14px;color:#8b96a3;display:flex;gap:8px;align-items:center}
-  #msg{min-height:1.4em;color:#ff8a8a;font-size:14px}
+  h1{margin:0 0 8px;font-size:20px;font-weight:600;letter-spacing:-0.01em}
+  input,button{font:inherit;font-size:16px;height:44px;box-sizing:border-box;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--field);color:var(--fg);outline:none;transition:box-shadow .15s,border-color .15s}
+  input:focus-visible,button:focus-visible{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 40%,transparent)}
+  input::placeholder{color:var(--muted)}
+  button{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:500;cursor:pointer}
+  button:active{opacity:.9}
+  label{font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center}
+  input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--primary)}
+  #msg{min-height:1.4em;color:var(--error);font-size:14px}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <form id="f" autocomplete="off">
-  <h2 style="margin:0">🔒 会議メモ</h2>
+  <h1>会議メモ</h1>
   <input id="pw" type="password" placeholder="パスワード" autocomplete="current-password" autofocus>
-  <label><input id="remember" type="checkbox" checked style="width:auto"> この端末を記憶する</label>
+  <label><input id="remember" type="checkbox" checked> この端末を記憶する</label>
   <button id="go">開く</button>
   <div id="msg"></div>
 </form>
