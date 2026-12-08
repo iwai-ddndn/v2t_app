@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { ChevronRight, Download, ExternalLink, Eye, EyeOff, FlaskConical, LogOut, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, Download, ExternalLink, Eye, EyeOff, FlaskConical, LogOut, Trash2 } from 'lucide-react';
 import { TopAppBar } from '@/components/top-app-bar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,7 @@ import { back, navigate } from '@/hooks/use-route';
 import { downloadText } from '@/lib/share';
 import { cn } from '@/lib/utils';
 import { checkRelay } from '@/lib/minutes';
+import { verifyOpenAiKey, verifyRelaySecret, type Verdict } from '@/lib/verify';
 import { TransferSection } from '@/components/transfer-section';
 
 export function SettingsScreen() {
@@ -80,9 +81,11 @@ export function SettingsScreen() {
 
         <Section title="API キー" description="キーはこの端末のブラウザ内にだけ保存され、各社の API に直接送られます。">
           <SecretField id="openai-key" label="OpenAI" value={s.openaiKey} onChange={(v) => s.set({ openaiKey: v.trim() })} placeholder="sk-..."
+            verify={(v) => verifyOpenAiKey(v, s.openaiBaseUrl)}
             help={<a className="inline-flex h-12 items-center gap-1 text-primary underline-offset-4 hover:underline" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">キーを発行する<ExternalLink className="size-3.5" /></a>}
             hint="ChatGPT Pro の API クレジット(ChatGPT の設定 → Billing で申請)の範囲なら実質無料です。" />
           <SecretField id="soniox-key" label="Soniox" value={s.sonioxKey} onChange={(v) => s.set({ sonioxKey: v.trim() })}
+            verify={async () => ({ status: 'ok', message: '保存しました(Soniox のキーは使うときに確かめます)' })}
             help={<a className="inline-flex h-12 items-center gap-1 text-primary underline-offset-4 hover:underline" href="https://soniox.com" target="_blank" rel="noreferrer">アカウントを作る<ExternalLink className="size-3.5" /></a>} />
         </Section>
 
@@ -155,6 +158,7 @@ function MinutesSection() {
           value={s.notionRelayUrl} onChange={(e) => s.set({ notionRelayUrl: e.target.value.trim() })} />
       </Field>
       <SecretField id="relay-secret" label="合言葉" value={s.notionRelaySecret} onChange={(v) => s.set({ notionRelaySecret: v.trim() })}
+        verify={(v) => verifyRelaySecret(s.notionRelayUrl, v)}
         hint="中継に登録した合言葉(RELAY_SECRET)と同じものを入れます。この端末のブラウザ内にだけ保存されます。" />
       <SwitchRow id="notion-auto" label="終了したら自動で Notion に送る" hint="オフにすると、履歴の「︙ → Notion に送る」で手動で送ります。"
         checked={s.notionAuto} onChange={(v) => s.set({ notionAuto: v })} />
@@ -185,10 +189,31 @@ function SwitchRow({ id, label, hint, checked, onChange }: { id: string; label: 
   );
 }
 
-function SecretField({ id, label, value, onChange, placeholder, help, hint }: {
+function SecretField({ id, label, value, onChange, placeholder, help, hint, verify }: {
   id: string; label: string; value: string; onChange: (v: string) => void; placeholder?: string; help?: ReactNode; hint?: string;
+  /** 指定すると、入力しただけでは保存せず「保存する」で確かめてから保存する */
+  verify?: (v: string) => Promise<Verdict>;
 }) {
   const [show, setShow] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<Verdict | null>(null);
+  // QR の取り込みなどで保存済みの値が変わったら、入力欄もそれに合わせる
+  useEffect(() => { setDraft((d) => (d.trim() === value ? d : value)); }, [value]);
+  const dirty = !!verify && draft.trim() !== value;
+
+  const save = async () => {
+    if (!verify) return;
+    const v = draft.trim();
+    setSaving(true); setResult(null);
+    try {
+      const r = await verify(v);
+      if (r.status !== 'invalid') onChange(v);
+      setResult(r);
+      if (r.status === 'ok') toast.success(`${label}を保存しました`, { description: r.message });
+    } finally { setSaving(false); }
+  };
+
   return (
     <div className="grid gap-2">
       <div className="flex items-center gap-2">
@@ -197,12 +222,24 @@ function SecretField({ id, label, value, onChange, placeholder, help, hint }: {
         <span className="flex-1" />
         <span className="text-sm">{help}</span>
       </div>
-      <div className="relative">
-        <Input id={id} type={show ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="pr-14" />
-        <Button variant="icon" size="icon" className="absolute top-1 right-1" aria-label={show ? 'キーを隠す' : 'キーを表示'} onClick={() => setShow(!show)}>
-          {show ? <EyeOff /> : <Eye />}
-        </Button>
-      </div>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (dirty && !saving) void save(); }}>
+        <div className="relative flex-1">
+          <Input id={id} type={show ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={verify ? draft : value} placeholder={placeholder}
+            onChange={(e) => { if (verify) { setDraft(e.target.value); setResult(null); } else onChange(e.target.value); }} className="pr-14"
+            aria-describedby={result ? `${id}-result` : undefined} />
+          <Button type="button" variant="icon" size="icon" className="absolute top-1 right-1" aria-label={show ? 'キーを隠す' : 'キーを表示'} onClick={() => setShow(!show)}>
+            {show ? <EyeOff /> : <Eye />}
+          </Button>
+        </div>
+        {verify && <Button type="submit" variant={dirty ? 'default' : 'tonal'} disabled={!dirty || saving}>{saving ? '確認中…' : '保存する'}</Button>}
+      </form>
+      {verify && dirty && !saving && !result && <p className="text-xs text-muted-foreground">まだ保存していません。「保存する」を押すと、使えるかを確かめてから保存します。</p>}
+      {result && (
+        <p id={`${id}-result`} role="status" className={cn('flex items-start gap-1.5 text-sm', result.status === 'ok' ? 'text-primary' : result.status === 'invalid' ? 'text-destructive' : 'text-muted-foreground')}>
+          {result.status === 'ok' ? <Check className="mt-0.5 size-4 shrink-0" aria-hidden /> : <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />}
+          {result.message}
+        </p>
+      )}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
