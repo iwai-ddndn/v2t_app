@@ -14,6 +14,13 @@ export interface Settings extends EngineSettings {
   yenPerUsd: number;
   theme: Theme;
   catchupRange: number;
+  /** 終了時に AI でタイトル・要点をまとめる */
+  aiMinutes: boolean;
+  /** Notion への中継(Cloudflare Worker)の URL と合言葉 */
+  notionRelayUrl: string;
+  notionRelaySecret: string;
+  /** 終了したら自動で Notion に送る */
+  notionAuto: boolean;
   onboarded: boolean;
   settingsVersion: number;
 }
@@ -24,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sonioxKey: '', sonioxModel: 'stt-rt-v5', diarize: false,
   inputSource: 'mic', normalize: true, glossary: '',
   fontSize: 18, ringMinutes: 10, yenPerUsd: 150, theme: 'system', catchupRange: 60,
+  aiMinutes: true, notionRelayUrl: '', notionRelaySecret: '', notionAuto: true,
   onboarded: false, settingsVersion: 3,
 };
 

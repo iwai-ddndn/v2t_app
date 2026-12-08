@@ -18,6 +18,30 @@
 
 **精度を上げるコツ**(PC のスピーカーから流れる会議を録る場合など)と、既存研究にもとづく改善の内容は **[docs/ACCURACY.md](docs/ACCURACY.md)** にまとめています。一番効くのは、PC のブラウザで開いて音源を「**PCの音声を直接**」にすることです。
 
+## 終了後のまとめと Notion への記録
+「終了して保存」のあとに、次の2つを自動で行います(設定 →「終了後のまとめと Notion 連携」で切り替え)。
+
+- **AI のまとめ**: OpenAI(要約と同じモデル)で、タイトル・会議の種別・要点・決定事項・ToDo をまとめます。終了時のタイトル欄を空にしておくと、AI のタイトルが付きます。自分で入れたタイトルは変えません。失敗したときは従来どおり最初の発言がタイトルになります。
+- **Notion への記録**: 中継(`worker/`、Cloudflare Workers)を通して、Notion「事業ハブ > 議事録」に1件のページを作ります。本文は要点・決定事項・ToDo・印・文字起こし全文です。カレンダー照合は「未照合」で入り、毎朝の取り込みタスクがカレンダーと照らし合わせます。
+- 送れなかった記録は履歴に「Notion に未記録」と出ます。履歴の「︙ → Notion に送る」で送り直せます。
+
+ブラウザから Notion へは直接書き込めない(Notion の API がブラウザからの呼び出しを受け付けず、トークンも丸見えになる)ため、Notion のトークンは中継だけが持ち、アプリは合言葉で中継を呼びます。
+
+### 中継のセットアップ(最初の1回)
+1. Notion の https://www.notion.so/profile/integrations で、事業用ワークスペースに内部インテグレーションを作り、トークンを控えます。
+2. Notion の「事業ハブ」ページ右上の「…」→「接続」から、そのインテグレーションを追加します。
+3. Cloudflare のアカウントを作り(無料)、Mac で次を実行します。
+   ```sh
+   cd worker
+   npx wrangler login
+   npx wrangler secret put NOTION_TOKEN   # 1 のトークンを貼る
+   npx wrangler secret put RELAY_SECRET   # 合言葉(24文字以上の長いランダムな文字列)
+   npx wrangler deploy                    # 表示された https://v2t-notion.<名前>.workers.dev を控える
+   ```
+4. アプリの設定 →「終了後のまとめと Notion 連携」に、中継の URL と合言葉を入れて「接続を確認」を押します。
+
+アプリを別の場所で配信する場合は、`worker/wrangler.toml` の `ALLOWED_ORIGINS` にその配信元を足して、もう一度 `npx wrangler deploy` します。
+
 ## 2つの版
 | | Web版(PWA) | ネイティブ版(iOSアプリ, `ios/`) |
 |---|---|---|
@@ -78,6 +102,8 @@ APP_PASSWORDS=... npm run build && TEST_PASSWORD=... npm run e2e:dist   # 公開
 | `src/lib/audio.ts` | マイク / PC 音声の取り込み、適応 VAD、音量の正規化、区切り、リングバッファ |
 | `src/lib/engines/` | OpenAI / Soniox / 端末の音声認識 |
 | `scripts/build.mjs`, `scripts/gate.html` | 公開用の暗号化ビルドとパスワード画面 |
+| `src/lib/minutes.ts`, `src/store/finalize.ts` | 終了後の AI のまとめと Notion への送信 |
+| `worker/` | Notion への中継(Cloudflare Workers) |
 | `ios/` | ネイティブ版(SwiftUI) |
 
 ### ブラウザから OpenAI API に直接つながらない場合
