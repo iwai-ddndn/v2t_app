@@ -4,6 +4,7 @@ import { ChevronRight, Copy, Flag, MoreVertical, Pencil, Search, Share2, Trash2,
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { useFileJob, type FileJob } from '@/store/file-jobs';
+import { useFilePicker } from '@/components/file-picker';
 import { TopAppBar } from '@/components/top-app-bar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,25 +19,6 @@ import { useSettings } from '@/store/settings';
 import { back, navigate } from '@/hooks/use-route';
 import { pushToNotion, summarizeSession } from '@/store/finalize';
 import { relayReady } from '@/lib/minutes';
-
-/** 録音ファイルを選ぶ。選んだらすぐ文字起こしを始める */
-function useFilePicker() {
-  const ref = useRef<HTMLInputElement>(null);
-  const input = (
-    <input
-      ref={ref}
-      type="file"
-      accept="audio/*,video/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.mp4,.mov"
-      className="hidden"
-      onChange={(e) => {
-        const f = e.target.files?.[0];
-        e.target.value = '';
-        if (f) void useFileJob.getState().start(f);
-      }}
-    />
-  );
-  return { input, open: () => ref.current?.click() };
-}
 
 /** 文字起こし中のファイル。一覧の先頭に、仕上がる記録の場所として出す */
 function FileJobRow({ job }: { job: FileJob }) {

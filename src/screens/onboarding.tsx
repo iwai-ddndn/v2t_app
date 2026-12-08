@@ -1,3 +1,4 @@
+import { secretInputProps } from '@/lib/secret-input';
 import { useState, type ReactNode } from 'react';
 import { ArrowLeft, Check, ExternalLink, Info, MonitorSpeaker, Rewind, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,7 +62,7 @@ export function Onboarding() {
                 </ol>
                 <div className="grid gap-2">
                   <Label htmlFor="ob-openai">OpenAI の API キー</Label>
-                  <Input id="ob-openai" type="password" autoComplete="off" placeholder="sk-..." value={s.openaiKey} onChange={(e) => s.set({ openaiKey: e.target.value.trim() })} />
+                  <Input id="ob-openai" {...secretInputProps()} placeholder="sk-..." value={s.openaiKey} onChange={(e) => s.set({ openaiKey: e.target.value.trim() })} />
                 </div>
                 <Alert><Info /><AlertDescription>ChatGPT Pro の API クレジット(ChatGPT の設定 → Billing で申請)の範囲なら実質無料</AlertDescription></Alert>
               </div>
@@ -69,7 +70,7 @@ export function Onboarding() {
             {s.engine === 'soniox' && (
               <div className="grid gap-2">
                 <Label htmlFor="ob-soniox">Soniox の API キー</Label>
-                <Input id="ob-soniox" type="password" autoComplete="off" value={s.sonioxKey} onChange={(e) => s.set({ sonioxKey: e.target.value.trim() })} />
+                <Input id="ob-soniox" {...secretInputProps()} value={s.sonioxKey} onChange={(e) => s.set({ sonioxKey: e.target.value.trim() })} />
                 <p className="text-sm text-muted-foreground"><a className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4" href="https://soniox.com" target="_blank" rel="noreferrer">soniox.com<ExternalLink className="size-3.5" /></a> の Console で発行</p>
               </div>
             )}

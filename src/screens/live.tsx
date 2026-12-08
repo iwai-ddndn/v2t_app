@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  ChevronDown, Flag, History, Mic, MonitorSpeaker, Pause, Play, Settings, Square, Check, Rewind, X, CircleAlert,
+  ChevronDown, FileAudio, Flag, History, Mic, MonitorSpeaker, Pause, Play, Settings, Square, Check, Rewind, X, CircleAlert,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { TopAppBar } from '@/components/top-app-bar';
+import { useFilePicker } from '@/components/file-picker';
+import { useFileJob } from '@/store/file-jobs';
 import { LevelMeter } from '@/components/level-meter';
 import { TranscriptView, type TranscriptHandle } from '@/components/transcript-view';
 import { CatchUpSheet } from '@/components/catch-up-sheet';
@@ -53,6 +55,10 @@ export function LiveScreen() {
     toast(added ? `${fmtTime(t)} に印をつけました` : '印を外しました', { duration: 2000 });
   };
 
+  // 選んだら、進み具合が見える履歴へ移る
+  const picker = useFilePicker(() => navigate('/history'));
+  const fileBusy = useFileJob((s) => Boolean(s.job));
+
   return (
     <div className="flex h-dvh flex-col">
       <TopAppBar
@@ -62,6 +68,8 @@ export function LiveScreen() {
           </div>
         }
         actions={<>
+          {picker.input}
+          <Button variant="ghost" size="icon-lg" aria-label="録音ファイルを文字起こし" title="録音ファイルを文字起こし" disabled={fileBusy} onClick={picker.open}><FileAudio className="size-5" /></Button>
           <Button variant="ghost" size="icon-lg" aria-label="履歴" onClick={() => navigate('/history')}><History className="size-5" /></Button>
           <Button variant="ghost" size="icon-lg" aria-label="設定" onClick={() => navigate('/settings')}><Settings className="size-5" /></Button>
         </>}
