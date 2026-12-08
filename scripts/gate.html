@@ -52,6 +52,9 @@
     const pages = JSON.parse(new TextDecoder().decode(pt));
     // 旧版の比較ページ(?bench)は新版のラボ画面へ
     if (new URLSearchParams(location.search).has('bench')) history.replaceState(null, '', location.pathname + '#/lab');
+    // 読み込みの途中で書き換えると、ログイン画面が消えずに下へアプリが足される。読み込みが終わってから差し替える
+    if (document.readyState !== 'complete') await new Promise((r) => addEventListener('load', r, { once: true }));
+    await new Promise((r) => setTimeout(r));
     document.open(); document.write(pages.app); document.close();
   }
   async function unwrap(pw) {
