@@ -24,23 +24,21 @@ export function TransferSection() {
     <Card>
       <CardHeader>
         <CardTitle>他の端末へ設定を移す</CardTitle>
-        <CardDescription>API キー・中継の合言葉などを、iPhone や iPad に入れ直さずに移せます。設定はどのサーバーも通りません。</CardDescription>
+        <CardDescription>API キーと合言葉を QR コードで渡します</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5">
         <div className="grid gap-2">
-          <div><Button variant="outline" disabled={!gateKey} onClick={() => setOpen(true)}><QrCode />QR コードを表示</Button></div>
-          <p className="text-xs text-muted-foreground">
-            {gateKey ? '移したい端末のカメラで読み取ります。マイクや表示の設定は移しません。' : '開くパスワードで開いた公開版でだけ使えます。'}
-          </p>
+          <div><Button variant="outline" disabled={!gateKey} onClick={() => setOpen(true)}><QrCode />QR コード</Button></div>
+          {!gateKey && <p className="text-xs text-muted-foreground">公開版でだけ使えます</p>}
         </div>
         <Separator />
         <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); const c = extractCode(paste); if (c) navigate(`/import/${c}`); }}>
-          <Label htmlFor="transfer-paste">受け取る(リンクを貼り付け)</Label>
+          <Label htmlFor="transfer-paste">受け取る</Label>
           <div className="flex gap-2">
             <Input id="transfer-paste" autoComplete="off" spellCheck={false} placeholder="https://…#/import/…" value={paste} onChange={(e) => setPaste(e.target.value)} />
-            <Button type="submit" variant="tonal" disabled={!paste.trim()}>受け取る</Button>
+            <Button type="submit" variant="secondary" disabled={!paste.trim()}>受け取る</Button>
           </div>
-          <p className="text-xs text-muted-foreground">ホーム画面に追加したアプリでは、カメラで読み取ると別のブラウザで開いてしまいます。元の端末で「リンクをコピー」して、ここに貼り付けてください。</p>
+          <p className="text-xs text-muted-foreground">ホーム画面のアプリには、コピーしたリンクを貼り付けます</p>
         </form>
       </CardContent>
       {gateKey && <QrDialog open={open} onOpenChange={setOpen} gateKey={gateKey} />}
@@ -95,14 +93,13 @@ function QrDialog({ open, onOpenChange, gateKey }: { open: boolean; onOpenChange
           {error ? <p className="text-sm text-destructive" role="alert">QR コードを作れませんでした: {error}</p>
             : !made ? <div className="aspect-square w-full max-w-[280px] animate-pulse rounded-md bg-muted" role="status" aria-label="QR コードを作っています" />
             : expired ? <p className="py-10 text-center text-sm text-muted-foreground" role="status">有効期限が切れました。閉じてもう一度表示してください。</p>
-            : <div className="w-full max-w-[280px] rounded-md bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" role="img" aria-label="設定を移すための QR コード" dangerouslySetInnerHTML={{ __html: svg }} />}
+            : <div className="w-full max-w-[280px] rounded-lg bg-white p-3 duration-300 ease-(--ease-out-expo) animate-in fade-in zoom-in-95 [&_svg]:h-auto [&_svg]:w-full" role="img" aria-label="設定を移すための QR コード" dangerouslySetInnerHTML={{ __html: svg }} />}
           {made && !expired && <p className="text-sm text-muted-foreground tabular-nums" aria-live="off">あと {mmss} で無効になります</p>}
-          {made?.withoutGlossary && <p className="text-xs text-muted-foreground">用語集は長いため入れていません。必要なら手で入れてください。</p>}
-          <p className="text-xs text-muted-foreground">受け取る端末も、同じ版のアプリを開いている必要があります。うまくいかないときは両方の端末でページを再読み込みしてください。</p>
+          {made?.withoutGlossary && <p className="text-xs text-muted-foreground">用語集は長いため含めていません</p>}
         </div>
         <DialogFooter>
-          <Button variant="text" disabled={!made || expired} onClick={copy}><Copy />リンクをコピー</Button>
-          <Button variant="text" onClick={() => onOpenChange(false)}>閉じる</Button>
+          <Button variant="ghost" disabled={!made || expired} onClick={copy}><Copy />リンクをコピー</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>閉じる</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,4 +1,5 @@
 import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useRoute } from '@/hooks/use-route';
 import { useApplyTheme } from '@/hooks/use-theme';
 import { useSettings } from '@/store/settings';
@@ -25,10 +26,10 @@ export default function App() {
   else screen = <LiveScreen />;
 
   return (
-    <>
+    <TooltipProvider>
       {/* 録音画面はアンマウントしない方が安全だが、録音状態は store にあるので画面を切り替えても録音は続く */}
       {screen}
       <Toaster />
-    </>
+    </TooltipProvider>
   );
 }

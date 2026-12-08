@@ -14,14 +14,14 @@ export function SummaryView({ text }: { text: string }) {
   return (
     <div className="grid gap-5">
       {blocks.filter((b) => b.title || b.items.length || b.lines.length).map((b, i) => (
-        <section key={i} className="grid gap-1.5">
-          {b.title && <h3 className="text-xs font-medium tracking-wide text-primary">{b.title}</h3>}
+        <section key={i} className="grid gap-2">
+          {b.title && <h3 className="text-sm font-semibold text-foreground">{b.title}</h3>}
           {b.lines.map((l, j) => <p key={j} className="text-base leading-relaxed">{l}</p>)}
           {b.items.length > 0 && (
             <ul className="grid gap-1.5">
               {b.items.map((it, j) => (
                 <li key={j} className="flex gap-2 text-base leading-relaxed">
-                  <span aria-hidden className="mt-[0.7em] size-1.5 shrink-0 rounded-full bg-primary" />{it}
+                  <span aria-hidden className="mt-[0.7em] size-1.5 shrink-0 rounded-full bg-muted-foreground" />{it}
                 </li>
               ))}
             </ul>

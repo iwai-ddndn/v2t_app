@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Mic } from 'lucide-react';
+import { Check, Mic } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LevelMeter } from '@/components/level-meter';
 import { openInput, Vad, type InputHandle, type InputSource } from '@/lib/audio';
@@ -31,20 +31,20 @@ export function MicTest({ source }: { source: InputSource }) {
   };
 
   return (
-    <div className="grid gap-3 rounded-lg bg-muted p-4">
+    <div className="grid gap-2">
       <div className="flex items-center gap-3">
-        <Mic className="size-5 shrink-0 text-primary" aria-hidden />
-        <LevelMeter level={level} className="h-2" />
+        <Mic className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <LevelMeter level={level} className="h-1.5 flex-1" />
+        <Button size="sm" variant={running ? 'secondary' : 'outline'} onClick={running ? stop : start} className="shrink-0">
+          {running ? 'テストを終了' : 'テストする'}
+        </Button>
       </div>
-      <p className="text-sm text-muted-foreground" aria-live="polite">
+      <p className="min-h-5 text-sm text-muted-foreground" aria-live="polite">
         {error ? <span className="text-destructive">{error}</span>
-          : ok ? <span className="inline-flex items-center gap-1 font-medium text-success"><CheckCircle2 className="size-4" />声を検出できました</span>
-            : running ? '話すか、会議の音声を流してください。バーが紫になれば OK です。'
-              : '録音前に、声が届くかを確かめられます。'}
+          : ok ? <span className="inline-flex items-center gap-1 font-medium text-foreground"><Check className="size-4" aria-hidden />声を検出できました</span>
+            : running ? '話すか、会議の音声を流してください'
+              : null}
       </p>
-      <Button variant={running ? 'outline' : 'tonal'} onClick={running ? stop : start} className="justify-self-start">
-        {running ? 'テストを終了' : 'テストする'}
-      </Button>
     </div>
   );
 }

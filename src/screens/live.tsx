@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  ChevronDown, Flag, History, Mic, MonitorSpeaker, Pause, Play, Settings, Square, Check, Rewind, Volume2, X, CircleAlert,
+  ChevronDown, Flag, History, Mic, MonitorSpeaker, Pause, Play, Settings, Square, Check, Rewind, X, CircleAlert,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
@@ -23,6 +23,9 @@ import { autoTitle, sessionUsd, useSessions } from '@/store/sessions';
 import { useSettings } from '@/store/settings';
 import { navigate } from '@/hooks/use-route';
 import { cn } from '@/lib/utils';
+
+/** 録音/一時停止ボタン: 画面で唯一の塗りつぶし(primary)要素 */
+const RECORD_BUTTON = 'h-14 min-w-40 rounded-full px-7 text-base shadow-sm has-[>svg]:px-7 active:scale-[0.97] transition-[background-color,transform] duration-150 ease-(--ease-out-expo)';
 
 export function LiveScreen() {
   const current = useSessions((s) => s.current);
@@ -55,23 +58,23 @@ export function LiveScreen() {
       <TopAppBar
         title={
           <div className="min-w-0">
-            <h1 className="truncate text-[22px] leading-7">{current.title || (current.segments.length || current.durationSec ? `${fmtDate(current.createdAt)} の記録` : '新しい記録')}</h1>
+            <h1 className="truncate text-lg font-semibold tracking-tight">{current.title || (current.segments.length || current.durationSec ? `${fmtDate(current.createdAt)} の記録` : '新しい記録')}</h1>
           </div>
         }
         actions={<>
-          <Button variant="icon" size="icon" aria-label="履歴" onClick={() => navigate('/history')}><History /></Button>
-          <Button variant="icon" size="icon" aria-label="設定" onClick={() => navigate('/settings')}><Settings /></Button>
+          <Button variant="ghost" size="icon-lg" aria-label="履歴" onClick={() => navigate('/history')}><History className="size-5" /></Button>
+          <Button variant="ghost" size="icon-lg" aria-label="設定" onClick={() => navigate('/settings')}><Settings className="size-5" /></Button>
         </>}
       >
         {/* 状態の行: 方式チップ / 録音状態 / 費用 */}
-        <div className="flex h-12 items-center gap-2 px-4">
+        <div className="flex h-11 items-center gap-2 px-4">
           <button
             type="button"
             onClick={() => setEngineSheet(true)}
-            className="state-layer flex h-8 min-w-0 items-center gap-1.5 rounded-sm border border-border px-3 text-sm text-foreground"
+            className="flex h-8 min-w-0 items-center gap-1.5 rounded-full border border-border px-3 text-sm text-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
             aria-label={`文字起こし方式: ${engineLabel}`}
           >
-            <SourceIcon className="size-4 shrink-0 text-primary" aria-hidden />
+            <SourceIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <span className="truncate">{engineLabel}</span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
@@ -80,7 +83,7 @@ export function LiveScreen() {
           <RecStatus state={rec.state} elapsed={rec.elapsed} hasContent={current.durationSec > 0} />
         </div>
         <div className="px-4 pb-1">
-          <LevelMeter className={cn('transition-opacity', recording && settings.engine !== 'webspeech' ? 'opacity-100' : 'opacity-0')} />
+          <LevelMeter className={cn('transition-opacity duration-200', recording && settings.engine !== 'webspeech' ? 'opacity-100' : 'opacity-0')} />
         </div>
       </TopAppBar>
 
@@ -96,18 +99,18 @@ export function LiveScreen() {
         empty={<EmptyState recording={recording || busy} />}
       />
 
-      {/* M3 Bottom app bar: [追いつく] [録音 FAB] [印 / 終了] */}
-      <nav aria-label="操作" className="pb-safe shrink-0 bg-surface-container">
+      {/* 下部の操作: [追いつく] [録音/一時停止] [印 / 終了] */}
+      <nav aria-label="操作" className="pb-safe shrink-0 border-t border-border bg-background">
         <div className="mx-auto grid h-24 max-w-[720px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4">
           <BarAction icon={<Rewind />} label="追いつく" onClick={() => setCatchUp(true)} disabled={current.segments.length === 0} />
           {recording || rec.state === 'stopping' ? (
-            <Button size="fab" variant="destructive" className="min-w-36" onClick={() => rec.stop()} disabled={busy} aria-label="一時停止">
-              <Pause className="fill-current" />一時停止
+            <Button size="lg" className={RECORD_BUTTON} onClick={() => rec.stop()} disabled={busy} aria-label="一時停止">
+              <Pause className="size-5 fill-current" />一時停止
             </Button>
           ) : (
-            <Button size="fab" className="min-w-36" onClick={() => rec.start()} disabled={busy}
+            <Button size="lg" className={RECORD_BUTTON} onClick={() => rec.start()} disabled={busy}
               aria-label={paused ? '再開' : '録音を開始'}>
-              {paused ? <Play className="fill-current" /> : <span className="size-4 rounded-full bg-current" aria-hidden />}
+              {paused ? <Play className="size-5 fill-current" /> : <span className="size-3.5 rounded-full bg-current" aria-hidden />}
               {rec.state === 'starting' ? '準備中…' : paused ? '再開' : '録音開始'}
             </Button>
           )}
@@ -129,14 +132,14 @@ export function LiveScreen() {
 function RecStatus({ state, elapsed, hasContent }: { state: string; elapsed: number; hasContent: boolean }) {
   if (state === 'recording') {
     return (
-      <span className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm bg-error-container px-2.5 text-sm font-medium text-on-error-container tabular-nums" role="status" aria-label={`録音中 ${fmtTime(elapsed)}`}>
-        <span className="size-2 animate-pulse rounded-full bg-destructive motion-reduce:animate-none" aria-hidden />REC {fmtTime(elapsed)}
+      <span className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-foreground tabular-nums" role="status" aria-label={`録音中 ${fmtTime(elapsed)}`}>
+        <span className="size-2 animate-pulse rounded-full bg-recording motion-reduce:animate-none" aria-hidden />REC {fmtTime(elapsed)}
       </span>
     );
   }
   if (state === 'paused' || (state === 'idle' && hasContent)) {
     return (
-      <span className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-sm bg-secondary px-2.5 text-sm text-secondary-foreground tabular-nums" role="status" aria-label={`一時停止中 ${fmtTime(elapsed)}`}>
+      <span className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground tabular-nums" role="status" aria-label={`一時停止中 ${fmtTime(elapsed)}`}>
         <Pause className="size-3.5 fill-current" aria-hidden />{fmtTime(elapsed)}
       </span>
     );
@@ -145,12 +148,12 @@ function RecStatus({ state, elapsed, hasContent }: { state: string; elapsed: num
   return null;
 }
 
-/** 下部バーのアイコン+ラベル(M3 のナビゲーション項目と同じ 48px 以上のタッチ領域) */
+/** 下部バーのアイコン+ラベル(48px 以上のタッチ領域) */
 function BarAction({ icon, label, onClick, disabled }: { icon: React.ReactNode; label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button
       type="button" onClick={onClick} disabled={disabled}
-      className="state-layer flex h-16 min-w-16 flex-col items-center justify-center gap-1 justify-self-center rounded-lg px-3 text-xs font-medium text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-38 [&_svg]:size-6 [&_svg]:text-muted-foreground"
+      className="flex h-16 min-w-16 flex-col items-center justify-center gap-1 justify-self-center rounded-lg px-3 text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-5 [&_svg]:text-muted-foreground"
     >
       {icon}<span>{label}</span>
     </button>
@@ -162,25 +165,19 @@ function EmptyState({ recording }: { recording: boolean }) {
   const engine = useSettings((s) => s.engine);
   if (recording) {
     return (
-      <div className="mx-auto grid max-w-sm justify-items-center gap-3 pt-20 text-center">
-        <Volume2 className="size-10 text-primary" aria-hidden />
-        <p className="text-lg">聞き取り中…</p>
-        <p className="text-sm text-muted-foreground">
-          {engine === 'openai' ? '話し始めてから 10〜20 秒ほどで表示されます。' : '話し始めると表示されます。'}
-          上の音量バーが<strong className="text-primary">紫</strong>になれば声が届いています。
-        </p>
+      <div className="mx-auto grid max-w-sm justify-items-center gap-1 pt-24 text-center">
+        <p className="text-base font-medium">聞き取り中…</p>
+        {engine === 'openai' && <p className="text-sm text-muted-foreground">表示まで 10〜20 秒ほどかかります</p>}
       </div>
     );
   }
   return (
-    <div className="mx-auto grid max-w-sm justify-items-center gap-4 pt-16 text-center">
-      <div className="grid size-20 place-items-center rounded-full bg-primary-container text-on-primary-container"><Mic className="size-9" aria-hidden /></div>
-      <h2 className="text-2xl">会議の声を、その場で文字に</h2>
-      <p className="text-muted-foreground">録音を開始すると、ここに発言が流れます。聞き逃したら下の<strong className="text-foreground">「追いつく」</strong>で直前の内容・要約・音声をすぐ確認できます。</p>
-      <p className="rounded-md bg-secondary px-4 py-3 text-left text-sm text-secondary-foreground">
+    <div className="mx-auto grid max-w-xs justify-items-center gap-3 pt-24 text-center">
+      <Mic className="size-6 text-muted-foreground" aria-hidden />
+      <p className="text-sm text-muted-foreground">
         {source.startsWith('pc')
           ? '開始すると共有する画面を聞かれます。会議のタブを選び「音声を共有」をオンにしてください。'
-          : 'PC のスピーカーから流れる会議は、スマホをスピーカーの近く(30cm 以内)に置くと精度が上がります。'}
+          : 'スマホを PC のスピーカーの近く(30cm 以内)に置くと精度が上がります。'}
       </p>
     </div>
   );
@@ -191,17 +188,17 @@ function Notice() {
   const dismiss = useRecorder((s) => s.dismissNotice);
   if (!notice) return null;
   const content = notice.kind === 'quiet'
-    ? { v: 'info' as const, t: '音がほとんど入っていません', d: 'スマホをスピーカーに近づけるか、PC の音量を上げてください。' }
+    ? { v: 'default' as const, t: '音がほとんど入っていません', d: 'スマホをスピーカーに近づけるか、PC の音量を上げてください。' }
     : notice.kind === 'share-ended'
       ? { v: 'destructive' as const, t: '音声の共有が終了しました', d: '一時停止してから、もう一度「再開」を押してください。' }
       : { v: 'destructive' as const, t: 'うまくいきませんでした', d: notice.message };
   return (
-    <div className="px-4 pb-2">
+    <div className="mx-auto w-full max-w-[720px] px-4 pb-2 duration-200 ease-(--ease-out-expo) animate-in fade-in slide-in-from-top-1">
       <Alert variant={content.v} className="pr-12">
         <CircleAlert />
         <AlertTitle>{content.t}</AlertTitle>
         <AlertDescription>{content.d}</AlertDescription>
-        <Button variant="icon" size="icon" className="absolute top-0 right-0" aria-label="閉じる" onClick={dismiss}><X /></Button>
+        <Button variant="ghost" size="icon-sm" className="absolute top-1.5 right-1.5 text-muted-foreground" aria-label="閉じる" onClick={dismiss}><X /></Button>
       </Alert>
     </div>
   );
@@ -215,13 +212,13 @@ function EngineSheet({ open, onOpenChange, locked }: { open: boolean; onOpenChan
       <DrawerContent aria-describedby="engine-desc">
         <DrawerHeader>
           <DrawerTitle>文字起こしの方式</DrawerTitle>
-          <DrawerDescription id="engine-desc">{locked ? '録音中は変更できません。一時停止してから変更してください。' : '会議の内容や費用に合わせて選べます。'}</DrawerDescription>
+          <DrawerDescription id="engine-desc" className={locked ? undefined : 'sr-only'}>{locked ? '録音中は変更できません。一時停止してから変更してください。' : '会議の内容や費用に合わせて選べます。'}</DrawerDescription>
         </DrawerHeader>
         <div className="overflow-y-auto px-6 pb-2">
           <EngineOptions value={engine} onChange={(v) => set({ engine: v })} disabled={locked} />
         </div>
         <DrawerFooter>
-          <Button variant="text" onClick={() => { onOpenChange(false); navigate('/settings'); }}>モデル・音源・キーの設定</Button>
+          <Button variant="ghost" onClick={() => { onOpenChange(false); navigate('/settings'); }}>モデル・音源・キーの設定</Button>
         </DrawerFooter>
       </DrawerContent>
     </Drawer>
@@ -241,7 +238,7 @@ function EndDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: bo
         <DialogHeader>
           <DialogTitle>記録を終了しますか?</DialogTitle>
           <DialogDescription>
-            この記録は履歴に保存され、次の録音は新しい記録になります。
+            履歴に保存し、次の録音は新しい記録になります。
             {(aiTitle || notion) && <>保存後に{aiTitle && 'AI がタイトル・要点・ToDo をまとめ'}{aiTitle && notion && '、'}{notion && 'Notion の議事録に記録'}します。</>}
           </DialogDescription>
         </DialogHeader>
@@ -251,8 +248,8 @@ function EndDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: bo
             placeholder={aiTitle ? '空欄なら AI が内容から付けます' : autoTitle(current)} />
         </div>
         <DialogFooter>
-          <Button variant="text" onClick={() => onOpenChange(false)}>キャンセル</Button>
-          <Button variant="text" onClick={() => {
+          <Button variant="outline" onClick={() => onOpenChange(false)}>キャンセル</Button>
+          <Button onClick={() => {
             if (title.trim()) useSessions.getState().rename(current.id, title.trim());
             const ended = endSession({ keepEmptyTitle: aiTitle });
             onOpenChange(false);

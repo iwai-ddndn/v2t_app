@@ -37,26 +37,25 @@ export function HistoryScreen() {
       <main className="mx-auto max-w-[720px] pb-16">
         {history.length === 0 ? (
           <div className="grid justify-items-center gap-3 px-6 pt-24 text-center">
-            <FileText className="size-12 text-muted-foreground" aria-hidden />
-            <p className="text-lg">まだ保存された記録はありません</p>
-            <p className="text-sm text-muted-foreground">録音を一時停止して「終了して保存」を押すと、ここに残ります。</p>
+            <FileText className="size-8 text-muted-foreground" aria-hidden />
+            <p className="text-muted-foreground">まだ保存された記録はありません</p>
           </div>
         ) : filtered.length === 0 ? (
           <p className="px-6 pt-16 text-center text-muted-foreground">「{q}」を含む記録はありません</p>
         ) : (
-          <ul className="grid">
+          <ul className="divide-y divide-border">
             {filtered.map((h) => (
               <li key={h.id}>
-                <button type="button" onClick={() => navigate(`/history/${h.id}`)} className="state-layer flex w-full items-center gap-4 px-4 py-3 text-left">
+                <button type="button" onClick={() => navigate(`/history/${h.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors duration-150 hover:bg-accent focus-visible:bg-accent active:bg-accent">
                   <div className="grid min-w-0 flex-1 gap-0.5">
-                    <span className="truncate text-base">{h.title || autoTitle(h)}</span>
-                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span className="truncate text-base font-medium">{h.title || autoTitle(h)}</span>
+                    <span className="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
                       <span>{fmtDate(h.createdAt)}</span>·<span>{fmtDuration(h.durationSec)}</span>
-                      {h.flags.length > 0 && <span className="inline-flex items-center gap-0.5 text-primary"><Flag className="size-3.5" />{h.flags.length}</span>}
+                      {h.flags.length > 0 && <span className="inline-flex items-center gap-0.5" aria-label={`印 ${h.flags.length}`}><Flag className="size-3.5" aria-hidden />{h.flags.length}</span>}
                     </span>
                     <span className="line-clamp-1 text-sm text-muted-foreground">{h.segments.at(-1)?.text}</span>
                   </div>
-                  <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 </button>
               </li>
             ))}
@@ -113,19 +112,19 @@ export function HistoryDetailScreen({ id }: { id: string }) {
         onBack={() => back('/history')}
         title={
           <div className="min-w-0">
-            <h1 className="truncate text-[22px] leading-7">{title}</h1>
-            <p className="truncate text-xs text-muted-foreground">
+            <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
+            <p className="truncate text-xs text-muted-foreground tabular-nums">
               {fmtDate(session.createdAt)} · {fmtDuration(session.durationSec)} · {fmtYen(sessionUsd(session), yen)}
-              {session.notion?.status === 'sent' && session.notion.url && <> · <a className="text-primary underline-offset-4 hover:underline" href={session.notion.url} target="_blank" rel="noreferrer">Notion に記録済み</a></>}
+              {session.notion?.status === 'sent' && session.notion.url && <> · <a className="text-foreground underline underline-offset-4" href={session.notion.url} target="_blank" rel="noreferrer">Notion に記録済み</a></>}
               {session.notion?.status === 'sending' && ' · Notion に送信中'}
               {session.notion?.status === 'failed' && <span className="text-destructive"> · Notion に未記録</span>}
             </p>
           </div>
         }
         actions={<>
-          <Button variant="icon" size="icon" aria-label="記録内を検索" onClick={() => setSearching((v) => !v)}><Search /></Button>
+          <Button variant="ghost" size="icon-lg" aria-label="記録内を検索" aria-pressed={searching} onClick={() => setSearching((v) => !v)}><Search className="size-5" /></Button>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="icon" size="icon" aria-label="その他の操作"><MoreVertical /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-lg" className="-mr-1" aria-label="その他の操作"><MoreVertical className="size-5" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={async () => { const r = await shareText(title, toPlainText(session.segments, true)); if (r === 'downloaded') toast('テキストを保存しました'); }}><Share2 />書き出す・共有</DropdownMenuItem>
               <DropdownMenuItem onSelect={async () => { await navigator.clipboard.writeText(toPlainText(session.segments, true)); toast('全文をコピーしました'); }}><Copy />全文をコピー</DropdownMenuItem>
@@ -139,15 +138,14 @@ export function HistoryDetailScreen({ id }: { id: string }) {
         </>}
       >
         {searching && (
-          <div className="px-4 pb-3"><SearchField value={q} onChange={setQ} placeholder="この記録内を検索" autoFocus onClose={() => { setQ(''); setSearching(false); }} /></div>
+          <div className="px-4 pb-3 duration-200 ease-(--ease-out-expo) animate-in fade-in slide-in-from-top-1"><SearchField value={q} onChange={setQ} placeholder="この記録内を検索" autoFocus onClose={() => { setQ(''); setSearching(false); }} /></div>
         )}
         {session.flags.length > 0 && !q && (
-          <div className="flex gap-2 overflow-x-auto px-4 pb-3" aria-label="印">
+          <div className="flex gap-2 overflow-x-auto px-4 pb-3" role="group" aria-label="印">
             {session.flags.map((f) => (
-              <button key={f} type="button" onClick={() => list.current?.focusTime(f)}
-                className="state-layer inline-flex h-8 shrink-0 items-center gap-1 rounded-sm border border-border px-3 text-sm text-primary">
-                <Flag className="size-4" />{fmtTime(f)}
-              </button>
+              <Button key={f} variant="outline" size="sm" className="shrink-0 tabular-nums" aria-label={`印 ${fmtTime(f)} へ移動`} onClick={() => list.current?.focusTime(f)}>
+                <Flag aria-hidden />{fmtTime(f)}
+              </Button>
             ))}
           </div>
         )}
@@ -162,11 +160,11 @@ export function HistoryDetailScreen({ id }: { id: string }) {
 function SearchField({ value, onChange, placeholder, autoFocus, onClose }: { value: string; onChange: (v: string) => void; placeholder: string; autoFocus?: boolean; onClose?: () => void }) {
   return (
     <div className="relative">
-      <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <Input type="search" aria-label={placeholder} value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-        className="h-12 rounded-full border-0 bg-muted pl-12 pr-12 focus-visible:ring-2" />
+        className="h-10 rounded-lg border-transparent bg-muted pr-10 pl-9 shadow-none dark:bg-muted [&::-webkit-search-cancel-button]:hidden" />
       {(value || onClose) && (
-        <Button variant="icon" size="icon" className="absolute top-0 right-0" aria-label="検索を閉じる" onClick={() => (onClose ? onClose() : onChange(''))}><X /></Button>
+        <Button variant="ghost" size="icon-sm" className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground" aria-label={onClose ? '検索を閉じる' : '検索語を消す'} onClick={() => (onClose ? onClose() : onChange(''))}><X /></Button>
       )}
     </div>
   );
@@ -180,8 +178,8 @@ function RenameDialog({ open, onOpenChange, session }: { open: boolean; onOpenCh
         <DialogHeader><DialogTitle>名前を変更</DialogTitle></DialogHeader>
         <div className="grid gap-2"><Label htmlFor="rename">タイトル</Label><Input id="rename" value={v} onChange={(e) => setV(e.target.value)} autoFocus /></div>
         <DialogFooter>
-          <Button variant="text" onClick={() => onOpenChange(false)}>キャンセル</Button>
-          <Button variant="text" onClick={() => { useSessions.getState().rename(session.id, v.trim()); onOpenChange(false); }}>保存</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>キャンセル</Button>
+          <Button onClick={() => { useSessions.getState().rename(session.id, v.trim()); onOpenChange(false); }}>保存</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

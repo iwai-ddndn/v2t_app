@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { Toggle } from '@/components/ui/toggle';
 import { decodeFileTo16k, Chunker, encodeWav, normalizeGain, TARGET_RATE, type ChunkMeta } from '@/lib/audio';
 import { transcribeWav, MODELS, cleanup, parseGlossary } from '@/lib/engines/openai';
 import * as Soniox from '@/lib/engines/soniox';
@@ -104,14 +105,14 @@ export function LabScreen() {
   return (
     <div className="min-h-dvh">
       <TopAppBar title="ラボ: 方式の比較" onBack={() => back('/settings')} />
-      <main className="mx-auto grid max-w-[720px] gap-4 px-4 pb-16">
+      <main className="mx-auto grid max-w-[720px] gap-4 px-4 pt-2 pb-16">
         <Card>
           <CardHeader>
             <CardTitle>1. 録音ファイル</CardTitle>
-            <CardDescription>ボイスメモで録った会議(.m4a など)を選びます。まずは 3〜5 分がおすすめです。</CardDescription>
+            <CardDescription>.m4a など。3〜5 分がおすすめ</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2">
-            <Button variant="tonal" asChild className="justify-self-start">
+            <Button variant="outline" asChild className="cursor-pointer justify-self-start has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
               <label><FileAudio />ファイルを選ぶ
                 <input type="file" accept="audio/*,video/*,.m4a,.mp3,.wav" className="sr-only" onChange={async (e) => {
                   const f = e.target.files?.[0]; if (!f) return;
@@ -121,14 +122,14 @@ export function LabScreen() {
                 }} />
               </label>
             </Button>
-            {fileInfo && <p className="text-sm text-muted-foreground">{fileInfo}</p>}
+            {fileInfo && <p className={cn('text-sm tabular-nums', fileInfo.startsWith('読み込めません') ? 'text-destructive' : 'text-muted-foreground')} role="status">{fileInfo}</p>}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
             <CardTitle>2. 正解テキスト(任意)</CardTitle>
-            <CardDescription>人が直した正解を貼ると、CER(文字誤り率。低いほど正確)を計算します。</CardDescription>
+            <CardDescription>貼ると CER(文字誤り率)を出します</CardDescription>
           </CardHeader>
           <CardContent><Textarea rows={4} value={ref} onChange={(e) => setRef(e.target.value)} aria-label="正解テキスト" /></CardContent>
         </Card>
@@ -136,32 +137,32 @@ export function LabScreen() {
         <Card>
           <CardHeader>
             <CardTitle>3. 比べる方式</CardTitle>
-            <CardDescription>「前処理あり」はライブと同じ処理(発話検出・音量そろえ・用語ヒント・誤出力の除去)をかけた結果です。</CardDescription>
+            <CardDescription>「前処理なし」以外はライブと同じ処理をかけます</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
             <div className="flex flex-wrap gap-2">
               {OPTIONS.map((o) => {
                 const on = picks.has(o.id);
                 return (
-                  <button key={o.id} type="button" aria-pressed={on}
-                    onClick={() => setPicks((p) => { const n = new Set(p); if (on) n.delete(o.id); else n.add(o.id); return n; })}
-                    className={cn('state-layer h-8 rounded-sm border px-3 text-sm', on ? 'border-transparent bg-secondary text-secondary-foreground' : 'border-border')}>
+                  <Toggle key={o.id} variant="outline" size="sm" pressed={on}
+                    onPressedChange={() => setPicks((p) => { const n = new Set(p); if (on) n.delete(o.id); else n.add(o.id); return n; })}
+                    className="data-[state=on]:border-foreground">
                     {o.label}
-                  </button>
+                  </Toggle>
                 );
               })}
             </div>
             <Button onClick={run} disabled={!pcm || running || picks.size === 0} className="justify-self-start">
               {running ? <Loader2 className="animate-spin" /> : <Play />}比較を実行
             </Button>
-            {log && <p className="text-sm text-muted-foreground" aria-live="polite">{log}</p>}
+            {log && <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">{log}</p>}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
             <CardTitle>手入力の結果を追加</CardTitle>
-            <CardDescription>ファイルを入れられない方式(端末の音声認識・ボイスメモの文字起こしなど)の結果を貼って比べられます。</CardDescription>
+            <CardDescription>端末の音声認識・ボイスメモの文字起こしなど</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             <div className="grid gap-2"><Label htmlFor="mname">方式の名前</Label><Input id="mname" value={manual.name} placeholder="例: ボイスメモ" onChange={(e) => setManual({ ...manual, name: e.target.value })} /></div>
@@ -174,18 +175,18 @@ export function LabScreen() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>結果</CardTitle>
-              <Button variant="text" onClick={() => save([])}><Trash2 />クリア</Button>
+              <Button variant="ghost" size="sm" onClick={() => save([])}><Trash2 />クリア</Button>
             </CardHeader>
-            <CardContent className="grid gap-3">
+            <CardContent className="grid divide-y divide-border overflow-hidden rounded-md border mx-6 px-0">
               {results.map((r, i) => {
                 const c = ref.trim() && !r.error ? cer(ref, r.text) : NaN;
                 return (
-                  <details key={i} className="rounded-md border border-border" data-testid="lab-result">
-                    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+                  <details key={i} className="group" data-testid="lab-result">
+                    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors hover:bg-accent/40">
                       <span className="font-medium">{r.name}</span>
                       {!Number.isNaN(c) && <Badge variant={c < 0.1 ? 'secondary' : 'outline'} data-testid="cer">CER {(c * 100).toFixed(1)}%</Badge>}
                       {r.error && <Badge variant="destructive">エラー</Badge>}
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         {r.sec != null && `${r.sec.toFixed(1)}秒`}{r.latency != null && `(1区切り ${r.latency.toFixed(1)}秒)`}
                         {r.usd > 0 && hours > 0 && ` · 1時間 約${Math.round((r.usd / hours) * yen)}円`}
                       </span>
