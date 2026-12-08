@@ -1,6 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ChevronRight, Copy, Flag, MoreVertical, Pencil, Search, Share2, Trash2, X, FileText, Send, Sparkles } from 'lucide-react';
+import { ChevronRight, Copy, Flag, MoreVertical, Pencil, Search, Share2, Trash2, X, FileText, Send, Sparkles, FileAudio, LoaderCircle } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
+import { cn } from '@/lib/utils';
+import { useFileJob, type FileJob } from '@/store/file-jobs';
 import { TopAppBar } from '@/components/top-app-bar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,8 +19,51 @@ import { back, navigate } from '@/hooks/use-route';
 import { pushToNotion, summarizeSession } from '@/store/finalize';
 import { relayReady } from '@/lib/minutes';
 
+/** 録音ファイルを選ぶ。選んだらすぐ文字起こしを始める */
+function useFilePicker() {
+  const ref = useRef<HTMLInputElement>(null);
+  const input = (
+    <input
+      ref={ref}
+      type="file"
+      accept="audio/*,video/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.mp4,.mov"
+      className="hidden"
+      onChange={(e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (f) void useFileJob.getState().start(f);
+      }}
+    />
+  );
+  return { input, open: () => ref.current?.click() };
+}
+
+/** 文字起こし中のファイル。一覧の先頭に、仕上がる記録の場所として出す */
+function FileJobRow({ job }: { job: FileJob }) {
+  const pct = job.state === 'transcribing' && job.total ? Math.round((job.done / job.total) * 100) : 0;
+  const status = job.state === 'reading' ? 'ファイルを読み込んでいます'
+    : job.state === 'finishing' ? 'まとめています'
+    : `文字起こし中 ${pct}%(${fmtDuration(job.durationSec)})`;
+  return (
+    <li className="flex items-center gap-3 px-4 py-3 duration-200 animate-in fade-in" aria-live="polite">
+      <div className="grid min-w-0 flex-1 gap-1.5">
+        <span className="truncate text-base font-medium">{job.name}</span>
+        <span className="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+          <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />{status}
+        </span>
+        <Progress value={job.state === 'reading' ? 0 : job.state === 'finishing' ? 100 : pct} className="h-1" aria-label="文字起こしの進み具合" />
+      </div>
+      {job.state !== 'finishing' && (
+        <Button variant="ghost" size="icon" aria-label="文字起こしを中止" onClick={() => useFileJob.getState().cancel()}><X /></Button>
+      )}
+    </li>
+  );
+}
+
 export function HistoryScreen() {
   const history = useSessions((s) => s.history);
+  const job = useFileJob((s) => s.job);
+  const picker = useFilePicker();
   const [q, setQ] = useState('');
   const filtered = useMemo(() => {
     const k = q.trim().toLowerCase();
@@ -27,7 +73,12 @@ export function HistoryScreen() {
 
   return (
     <div className="min-h-dvh">
-      <TopAppBar title="履歴" onBack={() => back('/')}>
+      {picker.input}
+      <TopAppBar
+        title="履歴"
+        onBack={() => back('/')}
+        actions={<Button variant="ghost" size="icon-lg" aria-label="録音ファイルを文字起こし" title="録音ファイルを文字起こし" disabled={Boolean(job)} onClick={picker.open}><FileAudio className="size-5" /></Button>}
+      >
         {history.length > 0 && (
           <div className="px-4 pb-3">
             <SearchField value={q} onChange={setQ} placeholder="記録を検索" />
@@ -35,15 +86,19 @@ export function HistoryScreen() {
         )}
       </TopAppBar>
       <main className="mx-auto max-w-[720px] pb-16">
+        {job && <ul><FileJobRow job={job} /></ul>}
         {history.length === 0 ? (
-          <div className="grid justify-items-center gap-3 px-6 pt-24 text-center">
-            <FileText className="size-8 text-muted-foreground" aria-hidden />
-            <p className="text-muted-foreground">まだ保存された記録はありません</p>
-          </div>
+          !job && (
+            <div className="grid justify-items-center gap-3 px-6 pt-24 text-center">
+              <FileText className="size-8 text-muted-foreground" aria-hidden />
+              <p className="text-muted-foreground">まだ保存された記録はありません</p>
+              <Button variant="outline" className="mt-2" onClick={picker.open}><FileAudio />録音ファイルを文字起こし</Button>
+            </div>
+          )
         ) : filtered.length === 0 ? (
           <p className="px-6 pt-16 text-center text-muted-foreground">「{q}」を含む記録はありません</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className={cn('divide-y divide-border', job && 'border-t')}>
             {filtered.map((h) => (
               <li key={h.id}>
                 <button type="button" onClick={() => navigate(`/history/${h.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors duration-150 hover:bg-accent focus-visible:bg-accent active:bg-accent">
