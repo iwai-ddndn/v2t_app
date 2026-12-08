@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AudioLines, FileText, Pause, Play, RefreshCw, Sparkles, ListEnd } from 'lucide-react';
+import { AudioLines, KeyRound, Pause, Play, RefreshCw, ListEnd } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
 import { SummaryView } from '@/components/summary-view';
 import { fmtRange, fmtTime, toPlainText } from '@/lib/format';
 import { playPcm } from '@/lib/audio';
@@ -41,18 +42,18 @@ export function CatchUpSheet({ open, onOpenChange, onShowInList }: {
         <DrawerHeader className="gap-3">
           <div>
             <DrawerTitle>追いつく</DrawerTitle>
-            <DrawerDescription id="catchup-desc">直近 {fmtRange(range)}({fmtTime(from)} 〜 {fmtTime(anchor)})</DrawerDescription>
+            <DrawerDescription id="catchup-desc" className="tabular-nums">{fmtTime(from)} 〜 {fmtTime(anchor)}</DrawerDescription>
           </div>
-          <ToggleGroup type="single" value={String(range)} aria-label="範囲"
+          <ToggleGroup type="single" variant="outline" className="self-center md:self-start" value={String(range)} aria-label="範囲"
             onValueChange={(v) => v && setSettings({ catchupRange: Number(v) })}>
             {RANGES.map((r) => <ToggleGroupItem key={r} value={String(r)}>{fmtRange(r)}</ToggleGroupItem>)}
           </ToggleGroup>
         </DrawerHeader>
         <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="px-2">
-            <TabsTrigger value="text"><FileText />文字</TabsTrigger>
-            <TabsTrigger value="summary"><Sparkles />要約</TabsTrigger>
-            <TabsTrigger value="audio"><AudioLines />音声</TabsTrigger>
+          <TabsList className="mx-4 w-auto">
+            <TabsTrigger value="text">文字</TabsTrigger>
+            <TabsTrigger value="summary">要約</TabsTrigger>
+            <TabsTrigger value="audio">音声</TabsTrigger>
           </TabsList>
           <TabsContent value="text" className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
             {inRange.length === 0
@@ -62,7 +63,7 @@ export function CatchUpSheet({ open, onOpenChange, onShowInList }: {
                   {inRange.map((s) => (
                     <p key={s.id} className="leading-relaxed" style={{ fontSize: 'calc(var(--transcript-size, 18px) * 1.05)' }}>
                       <time className="mr-2 align-[0.15em] text-xs text-muted-foreground tabular-nums">{fmtTime(s.t)}</time>
-                      {s.speaker != null && <span className="mr-1 text-sm text-primary">話者{s.speaker}</span>}
+                      {s.speaker != null && <span className="mr-1 text-sm font-medium text-muted-foreground">話者{s.speaker}</span>}
                       {s.text}
                     </p>
                   ))}
@@ -77,7 +78,7 @@ export function CatchUpSheet({ open, onOpenChange, onShowInList }: {
           </TabsContent>
         </Tabs>
         <DrawerFooter className="border-t border-border">
-          <Button variant="tonal" size="lg" onClick={() => { onOpenChange(false); onShowInList(from); }} disabled={inRange.length === 0}>
+          <Button variant="outline" size="lg" onClick={() => { onOpenChange(false); onShowInList(from); }} disabled={inRange.length === 0}>
             <ListEnd />一覧でこの位置を表示
           </Button>
         </DrawerFooter>
@@ -113,12 +114,11 @@ function SummaryPane({ text, cacheKey }: { text: string; cacheKey: string }) {
   if (!text.trim()) return <p className="py-10 text-center text-muted-foreground">この範囲にはまだ発言がありません</p>;
   if (!hasKey) {
     return (
-      <Alert variant="info">
-        <Sparkles />
+      <Alert>
+        <KeyRound />
         <AlertTitle>要約には OpenAI の API キーが必要です</AlertTitle>
         <AlertDescription>
-          <p>1回あたり 0.1 円前後です。</p>
-          <Button variant="text" className="-ml-3 mt-1" onClick={() => navigate('/settings')}>設定を開く</Button>
+          <Button variant="outline" size="sm" className="mt-2" onClick={() => navigate('/settings')}>設定を開く</Button>
         </AlertDescription>
       </Alert>
     );
@@ -127,7 +127,7 @@ function SummaryPane({ text, cacheKey }: { text: string; cacheKey: string }) {
     <div className="grid gap-4">
       {state.status === 'loading' && (
         <div className="grid gap-3" aria-busy="true" aria-label="要約中">
-          {[80, 95, 70, 88].map((w, i) => <div key={i} className="h-4 animate-pulse rounded-sm bg-muted" style={{ width: `${w}%` }} />)}
+          {[80, 95, 70, 88].map((w, i) => <Skeleton key={i} className="h-4" style={{ width: `${w}%` }} />)}
         </div>
       )}
       {state.status === 'done' && <SummaryView text={state.text} />}
@@ -135,7 +135,7 @@ function SummaryPane({ text, cacheKey }: { text: string; cacheKey: string }) {
         <Alert variant="destructive"><AlertTitle>要約できませんでした</AlertTitle><AlertDescription>{state.text}</AlertDescription></Alert>
       )}
       {state.status !== 'loading' && (
-        <Button variant="text" className="justify-self-start" onClick={run}><RefreshCw />もう一度要約</Button>
+        <Button variant="ghost" size="sm" className="-ml-2 justify-self-start text-muted-foreground" onClick={run}><RefreshCw />もう一度要約</Button>
       )}
     </div>
   );
@@ -154,7 +154,7 @@ function AudioPane({ range }: { range: number }) {
       <Alert>
         <AudioLines />
         <AlertTitle>聞き直せる音声がありません</AlertTitle>
-        <AlertDescription>OpenAI か Soniox で録音しているときに、直近 {useSettings.getState().ringMinutes} 分までの音声を聞き直せます(端末の音声認識では使えません)。</AlertDescription>
+        <AlertDescription>OpenAI か Soniox で録音しているときだけ、直近 {useSettings.getState().ringMinutes} 分まで聞き直せます。</AlertDescription>
       </Alert>
     );
   }
@@ -169,18 +169,19 @@ function AudioPane({ range }: { range: number }) {
   };
   return (
     <div className="grid justify-items-center gap-6 py-6">
-      <Button size="fab-lg" variant={playing ? 'tonal' : 'default'} onClick={toggle} aria-label={playing ? '一時停止' : '再生'}>
-        {playing ? <Pause /> : <Play />}
+      <Button variant={playing ? 'outline' : 'default'} onClick={toggle} aria-label={playing ? '一時停止' : '再生'}
+        className="size-16 rounded-full [&_svg:not([class*='size-'])]:size-6">
+        {playing ? <Pause className="fill-current" /> : <Play className="fill-current" />}
       </Button>
       <div className="grid w-full max-w-sm gap-2">
-        <div className="h-1 w-full overflow-hidden rounded-full bg-secondary">
-          <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${progress * 100}%` }} />
+        <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+          <div className="h-full bg-primary transition-[width] duration-200 ease-linear" style={{ width: `${progress * 100}%` }} />
         </div>
         <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
           <span>{fmtTime(progress * seconds)}</span><span>{fmtTime(seconds)}</span>
         </div>
       </div>
-      <p className="text-center text-sm text-muted-foreground">直近 {fmtRange(range)} の音声を、聞き取りやすい音量にそろえて再生します。<br />会議中はイヤホンをお使いください。録音は止まりません。</p>
+      <p className="text-center text-sm text-muted-foreground">会議中はイヤホンで聞いてください。録音は止まりません。</p>
     </div>
   );
 }

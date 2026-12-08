@@ -1,14 +1,28 @@
-import * as React from 'react';
-import { Progress as PP } from 'radix-ui';
-import { cn } from '@/lib/utils';
+import * as React from "react"
+import { cn } from "@/lib/utils"
+import { Progress as ProgressPrimitive } from "radix-ui"
 
-// M3 Linear progress indicator(トラック 4px)
-function Progress({ className, value, indicatorClassName, ...props }: React.ComponentProps<typeof PP.Root> & { indicatorClassName?: string }) {
+function Progress({
+  className,
+  value,
+  ...props
+}: React.ComponentProps<typeof ProgressPrimitive.Root>) {
   return (
-    <PP.Root className={cn('relative h-1 w-full overflow-hidden rounded-full bg-secondary', className)} {...props}>
-      <PP.Indicator className={cn('h-full w-full flex-1 rounded-full bg-primary transition-transform duration-100', indicatorClassName)}
-        style={{ transform: `translateX(-${100 - (value || 0)}%)` }} />
-    </PP.Root>
-  );
+    <ProgressPrimitive.Root
+      data-slot="progress"
+      className={cn(
+        "relative h-2 w-full overflow-hidden rounded-full bg-primary/20",
+        className
+      )}
+      {...props}
+    >
+      <ProgressPrimitive.Indicator
+        data-slot="progress-indicator"
+        className="h-full w-full flex-1 bg-primary transition-all"
+        style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
+      />
+    </ProgressPrimitive.Root>
+  )
 }
-export { Progress };
+
+export { Progress }

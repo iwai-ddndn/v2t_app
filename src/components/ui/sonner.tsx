@@ -1,21 +1,38 @@
-import { Toaster as Sonner, type ToasterProps } from 'sonner';
+import {
+  CircleCheckIcon,
+  InfoIcon,
+  Loader2Icon,
+  OctagonXIcon,
+  TriangleAlertIcon,
+} from "lucide-react"
+import { useSettings } from "@/store/settings"
+import { Toaster as Sonner, type ToasterProps } from "sonner"
 
-// M3 Snackbar: inverse-surface・角 4px・下部
-function Toaster(props: ToasterProps) {
+const Toaster = ({ ...props }: ToasterProps) => {
+  const theme = useSettings((s) => s.theme)
+
   return (
     <Sonner
-      position="bottom-center"
-      offset={{ bottom: 'calc(env(safe-area-inset-bottom) + 120px)' }}
-      mobileOffset={{ bottom: 'calc(env(safe-area-inset-bottom) + 120px)' }}
-      toastOptions={{
-        classNames: {
-          toast: '!bg-inverse-surface !text-inverse-on-surface !border-0 !rounded-sm !shadow-lg !text-sm !gap-3 !min-h-12 !py-3',
-          actionButton: '!bg-transparent !text-[color:var(--primary-container)] dark:!text-[color:var(--primary-container)] !font-medium !text-sm !h-9 !px-3',
-          cancelButton: '!bg-transparent !text-inverse-on-surface/80 !text-sm !h-9',
-        },
+      theme={theme as ToasterProps["theme"]}
+      className="toaster group"
+      icons={{
+        success: <CircleCheckIcon className="size-4" />,
+        info: <InfoIcon className="size-4" />,
+        warning: <TriangleAlertIcon className="size-4" />,
+        error: <OctagonXIcon className="size-4" />,
+        loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
+      style={
+        {
+          "--normal-bg": "var(--popover)",
+          "--normal-text": "var(--popover-foreground)",
+          "--normal-border": "var(--border)",
+          "--border-radius": "var(--radius)",
+        } as React.CSSProperties
+      }
       {...props}
     />
-  );
+  )
 }
-export { Toaster };
+
+export { Toaster }

@@ -3,74 +3,50 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Material Design 3 のベースラインカラースキームを shadcn/ui の CSS 変数に割り当てる。
- *   background=surface / card=surface-container-low / popover=surface-container
- *   muted=surface-container-high / accent=surface-container-highest
- *   secondary=secondary-container / border=outline-variant / destructive=error
- */
+/* shadcn/ui の neutral テーマ(モノクロ)。色は録音中の赤と、失敗・削除の destructive だけに使う */
 :root {
-  --radius: 12px;
-  --background: #fef7ff;
-  --foreground: #1d1b20;
-  --card: #f7f2fa;
-  --card-foreground: #1d1b20;
-  --popover: #f3edf7;
-  --popover-foreground: #1d1b20;
-  --primary: #6750a4;
-  --primary-foreground: #ffffff;
-  --primary-container: #eaddff;
-  --on-primary-container: #21005d;
-  --secondary: #e8def8;
-  --secondary-foreground: #1d192b;
-  --muted: #ece6f0;
-  --muted-foreground: #49454f;
-  --accent: #e6e0e9;
-  --accent-foreground: #1d1b20;
-  --destructive: #b3261e;
-  --destructive-foreground: #ffffff;
-  --error-container: #f9dedc;
-  --on-error-container: #410e0b;
-  --border: #cac4d0;
-  --outline: #79747e;
-  --input: #79747e;
-  --ring: #6750a4;
-  --surface-container: #f3edf7;
-  --inverse-surface: #322f35;
-  --inverse-on-surface: #f5eff7;
-  --scrim: rgb(0 0 0 / 0.32);
-  --success: #146c2e;
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.52 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --recording: oklch(0.577 0.245 27.325);
 }
 
 .dark {
-  --background: #141218;
-  --foreground: #e6e0e9;
-  --card: #1d1b20;
-  --card-foreground: #e6e0e9;
-  --popover: #211f26;
-  --popover-foreground: #e6e0e9;
-  --primary: #d0bcff;
-  --primary-foreground: #381e72;
-  --primary-container: #4f378b;
-  --on-primary-container: #eaddff;
-  --secondary: #4a4458;
-  --secondary-foreground: #e8def8;
-  --muted: #2b2930;
-  --muted-foreground: #cac4d0;
-  --accent: #36343b;
-  --accent-foreground: #e6e0e9;
-  --destructive: #f2b8b5;
-  --destructive-foreground: #601410;
-  --error-container: #8c1d18;
-  --on-error-container: #f9dedc;
-  --border: #49454f;
-  --outline: #938f99;
-  --input: #938f99;
-  --ring: #d0bcff;
-  --surface-container: #211f26;
-  --inverse-surface: #e6e0e9;
-  --inverse-on-surface: #322f35;
-  --success: #6dd58c;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --recording: oklch(0.704 0.191 22.216);
 }
 
 @theme inline {
@@ -82,8 +58,6 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary-container: var(--primary-container);
-  --color-on-primary-container: var(--on-primary-container);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -91,83 +65,42 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-error-container: var(--error-container);
-  --color-on-error-container: var(--on-error-container);
   --color-border: var(--border);
-  --color-outline: var(--outline);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-surface-container: var(--surface-container);
-  --color-inverse-surface: var(--inverse-surface);
-  --color-inverse-on-surface: var(--inverse-on-surface);
-  --color-success: var(--success);
+  --color-recording: var(--recording);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* M3 shape scale: small 8 / medium 12 / large 16 / extra-large 28 */
-  --radius-sm: 8px;
-  --radius-md: var(--radius);
-  --radius-lg: 16px;
-  --radius-xl: 28px;
-
-  /* M3 motion */
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
-
-  /*
-   * 日本語フォントを明示する(指定がないと、環境によって中国語の字形のフォントが使われる)。
-   * 欧文は各 OS のシステムフォント、和文は OS ごとの日本語フォントを優先順に並べる。
-   *   Apple: ヒラギノ / Windows: 游ゴシック UI・BIZ UDPゴシック・メイリオ / Android・Linux: Noto Sans CJK JP・IPA
-   */
+  /* 日本語フォントを明示する(指定がないと、環境によって中国語の字形のフォントが使われる) */
   --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
     "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP", "Yu Gothic UI", "BIZ UDPGothic", "Meiryo UI", Meiryo,
     "Segoe UI", "IPAexGothic", "IPAGothic", "IPAPGothic", sans-serif;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  html, body, #root {
-    height: 100%;
-  }
-  html {
-    /* 日本語フォントの指定をページ全体に適用する */
-    font-family: var(--font-sans);
-    -webkit-text-size-adjust: 100%;
-  }
+  * { @apply border-border outline-ring/50; }
+  html, body, #root { height: 100%; }
+  html { font-family: var(--font-sans); -webkit-text-size-adjust: 100%; }
   body {
     @apply bg-background text-foreground antialiased;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
   }
+  ::selection { background: color-mix(in oklch, var(--foreground) 16%, transparent); }
+  textarea, input { caret-color: var(--foreground); }
+  /* 文字起こしの検索・ハイライト */
+  mark { background: color-mix(in oklch, var(--foreground) 14%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 }
 
-/* M3 の状態レイヤー: hover 8% / pressed 10% を currentColor で重ねる */
-@utility state-layer {
-  position: relative;
-  isolation: isolate;
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: currentColor;
-    opacity: 0;
-    transition: opacity 150ms var(--ease-standard);
-    pointer-events: none;
-    z-index: -1;
-  }
-  @media (hover: hover) {
-    &:hover::after { opacity: 0.08; }
-  }
-  &:active::after { opacity: 0.1; }
-}
-
-@utility pb-safe {
-  padding-bottom: max(env(safe-area-inset-bottom), 8px);
-}
-@utility pt-safe {
-  padding-top: env(safe-area-inset-top);
+@utility pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 8px); }
+@utility pt-safe { padding-top: env(safe-area-inset-top); }
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

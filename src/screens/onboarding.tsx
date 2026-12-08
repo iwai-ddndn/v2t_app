@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, Check, ExternalLink, MonitorSpeaker, Rewind, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
+import { ArrowLeft, Check, ExternalLink, Info, MonitorSpeaker, Rewind, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,36 +26,36 @@ export function Onboarding() {
       <header className="pt-safe">
         <div className="flex h-16 items-center gap-1 px-1">
           {step > 0
-            ? <Button variant="icon" size="icon" aria-label="戻る" onClick={() => setStep(step - 1)}><ArrowLeft /></Button>
+            ? <Button variant="ghost" size="icon-lg" aria-label="戻る" onClick={() => setStep(step - 1)}><ArrowLeft /></Button>
             : <span className="w-3" />}
           <div className="flex flex-1 gap-1.5" role="progressbar" aria-label="セットアップの進み具合" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
-            {STEPS.map((_, i) => <span key={i} className={cn('h-1 flex-1 rounded-full transition-colors', i <= step ? 'bg-primary' : 'bg-secondary')} />)}
+            {STEPS.map((_, i) => <span key={i} className={cn('h-1 flex-1 rounded-full transition-colors duration-300 ease-(--ease-out-expo)', i <= step ? 'bg-primary' : 'bg-muted')} />)}
           </div>
-          <Button variant="text" onClick={finish}>スキップ</Button>
+          <Button variant="ghost" className="text-muted-foreground" onClick={finish}>スキップ</Button>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-[560px] flex-1 overflow-y-auto px-6 pb-6">
         {step === 0 && (
-          <Step title="会議の「今なんて?」に、すぐ追いつく" lead="会議の声をその場で文字にして、聞き逃した直前の内容をワンタップで確認できます。">
+          <Step title="会議の「今なんて?」に、すぐ追いつく">
             <ul className="grid gap-4">
-              <Feature icon={<Sparkles />} title="リアルタイムで文字に" body="スマホを置いておくだけ。PC の会議音声を直接取り込むこともできます。" />
-              <Feature icon={<Rewind />} title="「追いつく」で直前を確認" body="30 秒〜5 分前までの発言・AI 要約・音声を、すぐに見返せます。" />
-              <Feature icon={<ShieldCheck />} title="記録は端末の中だけ" body="記録や API キーはこの端末にだけ保存されます。音声は選んだ文字起こしサービスにだけ送られます。" />
+              <Feature icon={<Sparkles />} title="リアルタイムで文字に" body="スマホを置くだけ。PC の音声も直接取り込めます" />
+              <Feature icon={<Rewind />} title="「追いつく」で直前を確認" body="30 秒〜5 分前の発言・AI 要約・音声" />
+              <Feature icon={<ShieldCheck />} title="記録は端末の中だけ" body="音声は選んだ文字起こしサービスにだけ送られます" />
             </ul>
           </Step>
         )}
         {step === 1 && (
-          <Step title="文字起こしの方式" lead="あとから設定で変えられます。迷ったら OpenAI がおすすめです。">
+          <Step title="文字起こしの方式" lead="あとで設定から変えられます">
             <EngineOptions value={s.engine} onChange={(v) => s.set({ engine: v })} />
           </Step>
         )}
         {step === 2 && (
-          <Step title="API キーの設定" lead={s.engine === 'webspeech' ? '端末の音声認識はキー不要です。このまま次へ進めます。' : 'キーはこの端末にだけ保存されます。'}>
+          <Step title="API キーの設定" lead={s.engine === 'webspeech' ? '端末の音声認識はキー不要です' : 'キーはこの端末にだけ保存されます'}>
             {s.engine === 'openai' && (
               <div className="grid gap-4">
-                <ol className="grid list-decimal gap-2 pl-5 text-sm text-muted-foreground marker:text-primary">
-                  <li><a className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">platform.openai.com/api-keys<ExternalLink className="size-3.5" /></a> を開き、ChatGPT と同じアカウントでログイン</li>
+                <ol className="grid list-decimal gap-2 pl-5 text-sm text-muted-foreground marker:text-foreground marker:tabular-nums">
+                  <li><a className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">platform.openai.com/api-keys<ExternalLink className="size-3.5" /></a> を開き、ChatGPT と同じアカウントでログイン</li>
                   <li>「Create new secret key」→ 表示された <code className="rounded-sm bg-muted px-1">sk-…</code> をコピー</li>
                   <li>下に貼り付け</li>
                 </ol>
@@ -63,23 +63,23 @@ export function Onboarding() {
                   <Label htmlFor="ob-openai">OpenAI の API キー</Label>
                   <Input id="ob-openai" type="password" autoComplete="off" placeholder="sk-..." value={s.openaiKey} onChange={(e) => s.set({ openaiKey: e.target.value.trim() })} />
                 </div>
-                <Alert variant="info"><Sparkles /><AlertDescription>ChatGPT Pro の API クレジット(ChatGPT の設定 → Billing で申請)の範囲内なら、文字起こしは実質無料です。</AlertDescription></Alert>
+                <Alert><Info /><AlertDescription>ChatGPT Pro の API クレジット(ChatGPT の設定 → Billing で申請)の範囲なら実質無料</AlertDescription></Alert>
               </div>
             )}
             {s.engine === 'soniox' && (
               <div className="grid gap-2">
                 <Label htmlFor="ob-soniox">Soniox の API キー</Label>
                 <Input id="ob-soniox" type="password" autoComplete="off" value={s.sonioxKey} onChange={(e) => s.set({ sonioxKey: e.target.value.trim() })} />
-                <p className="text-sm text-muted-foreground"><a className="text-primary underline-offset-4 hover:underline" href="https://soniox.com" target="_blank" rel="noreferrer">soniox.com</a> でアカウントを作り、Console で発行します。</p>
+                <p className="text-sm text-muted-foreground"><a className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4" href="https://soniox.com" target="_blank" rel="noreferrer">soniox.com<ExternalLink className="size-3.5" /></a> の Console で発行</p>
               </div>
             )}
           </Step>
         )}
         {step === 3 && (
-          <Step title="音声の取り込み" lead="会議の音をどこから取るかを選び、声が届くか確かめましょう。">
+          <Step title="音声の取り込み">
             <RadioGroup value={s.inputSource.startsWith('pc') ? 'pc' : 'mic'} onValueChange={(v) => s.set({ inputSource: v as InputSource })} className="gap-3" aria-label="音源">
-              <SourceOption value="mic" icon={<Smartphone />} title="この端末のマイク" body="スマホを PC のスピーカーの近く(30cm 以内)に置きます。対面の会議もこちら。" selected={!s.inputSource.startsWith('pc')} />
-              <SourceOption value="pc" icon={<MonitorSpeaker />} title="PC の音声を直接" body="この PC の Chrome / Edge で使う場合。スピーカーを通さないので最も正確です。" selected={s.inputSource.startsWith('pc')} disabled={!canCapturePcAudio() || s.engine === 'webspeech'} />
+              <SourceOption value="mic" icon={<Smartphone />} title="この端末のマイク" body="PC のスピーカーから 30cm 以内に置く。対面の会議も" selected={!s.inputSource.startsWith('pc')} />
+              <SourceOption value="pc" icon={<MonitorSpeaker />} title="PC の音声を直接" body="この PC の Chrome / Edge で。最も正確" selected={s.inputSource.startsWith('pc')} disabled={!canCapturePcAudio() || s.engine === 'webspeech'} />
             </RadioGroup>
             {s.engine !== 'webspeech' && <MicTest source={s.inputSource} />}
           </Step>
@@ -87,7 +87,7 @@ export function Onboarding() {
       </main>
 
       <footer className="pb-safe mx-auto flex w-full max-w-[560px] flex-col gap-2 px-6 pt-2">
-        {step === 2 && needsKey && <p className="text-center text-xs text-muted-foreground">キーはあとで設定することもできます</p>}
+        {step === 2 && needsKey && <p className="text-center text-xs text-muted-foreground">キーはあとで設定できます</p>}
         <Button size="lg" onClick={() => (last ? finish() : setStep(step + 1))}>
           {last ? <><Check />はじめる</> : step === 0 ? 'セットアップを始める' : '次へ'}
         </Button>
@@ -96,12 +96,12 @@ export function Onboarding() {
   );
 }
 
-function Step({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
+function Step({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
   return (
-    <section className="grid gap-6 pt-6">
+    <section className="grid gap-6 pt-6 duration-300 ease-(--ease-out-expo) animate-in fade-in slide-in-from-right-4">
       <div className="grid gap-2">
-        <h1 className="text-[28px] leading-9">{title}</h1>
-        <p className="text-muted-foreground">{lead}</p>
+        <h1 className="text-2xl leading-8 font-semibold tracking-tight text-balance">{title}</h1>
+        {lead && <p className="text-muted-foreground">{lead}</p>}
       </div>
       {children}
     </section>
@@ -111,18 +111,18 @@ function Step({ title, lead, children }: { title: string; lead: string; children
 function Feature({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
   return (
     <li className="flex gap-4">
-      <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-primary-container text-on-primary-container [&_svg]:size-6">{icon}</span>
-      <span className="grid gap-0.5"><span className="font-medium">{title}</span><span className="text-sm text-muted-foreground">{body}</span></span>
+      <span className="grid size-10 shrink-0 place-items-center rounded-md border text-foreground [&_svg]:size-5">{icon}</span>
+      <span className="grid content-center gap-0.5"><span className="font-medium">{title}</span><span className="text-sm text-muted-foreground">{body}</span></span>
     </li>
   );
 }
 
 function SourceOption({ value, icon, title, body, selected, disabled }: { value: string; icon: ReactNode; title: string; body: string; selected: boolean; disabled?: boolean }) {
   return (
-    <label htmlFor={`ob-src-${value}`} className={cn('state-layer flex cursor-pointer gap-4 rounded-lg border p-4', selected ? 'border-primary bg-primary-container/40' : 'border-border', disabled && 'cursor-not-allowed opacity-50')}>
+    <label htmlFor={`ob-src-${value}`} className={cn('flex cursor-pointer gap-3 rounded-lg border p-4 transition-colors duration-150 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50', selected ? 'border-foreground bg-accent/60' : 'border-border hover:bg-accent/40', disabled && 'cursor-not-allowed opacity-50 hover:bg-transparent')}>
       <RadioGroupItem id={`ob-src-${value}`} value={value} disabled={disabled} className="mt-0.5" />
-      <span className="text-primary [&_svg]:size-6">{icon}</span>
-      <span className="grid gap-0.5"><span className="font-medium">{title}</span><span className="text-sm text-muted-foreground">{disabled ? 'この端末・方式では使えません(PC の Chrome / Edge + OpenAI か Soniox)' : body}</span></span>
+      <span className="text-foreground [&_svg]:size-5 [&_svg]:mt-px">{icon}</span>
+      <span className="grid gap-0.5"><span className="font-medium">{title}</span><span className="text-sm text-muted-foreground">{disabled ? 'PC の Chrome / Edge + OpenAI か Soniox で使えます' : body}</span></span>
     </label>
   );
 }

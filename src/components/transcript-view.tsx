@@ -88,10 +88,10 @@ export const TranscriptView = forwardRef<TranscriptHandle, Props>(function Trans
         {segments.length === 0 && !interim && !pending ? empty : (
           <div role="log" aria-live="polite" aria-relevant="additions" className="mx-auto flex max-w-[720px] flex-col gap-1 pt-2">
             {rows.map((r, i) => r.kind === 'flag' ? (
-              <div key={`f${r.t}-${i}`} data-flag={r.t} className="my-1 flex items-center gap-2 text-xs font-medium text-primary">
-                <Flag className="size-4 fill-current" aria-hidden />
+              <div key={`f${r.t}-${i}`} data-flag={r.t} className="my-1 flex items-center gap-2 px-2 text-xs font-medium text-foreground tabular-nums">
+                <Flag className="size-3.5 fill-current" aria-hidden />
                 <span>印 {fmtTime(r.t)}</span>
-                <span className="h-px flex-1 bg-primary/30" />
+                <span className="h-px flex-1 bg-border" />
               </div>
             ) : (
               <Fragment key={r.seg.id}>
@@ -118,8 +118,8 @@ export const TranscriptView = forwardRef<TranscriptHandle, Props>(function Trans
       </div>
       {!follow && (segments.length > 0) && (
         <Button
-          size="sm" variant="tonal"
-          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 shadow-md"
+          size="sm" variant="outline"
+          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md duration-200 ease-(--ease-out-expo) animate-in fade-in slide-in-from-bottom-2"
           onClick={() => { setHighlightFrom(null); setFollow(true); setUnseen(0); scrollToEnd(true); }}
         >
           <ArrowDown />{unseen > 0 ? `新しい発言 ${unseen}件` : '最新へ'}
@@ -134,12 +134,12 @@ function SegmentRow({ seg, highlighted, dim, query }: { seg: Segment; highlighte
     <div
       data-t={seg.t}
       data-highlighted={highlighted || undefined}
-      className={cn('flex items-start gap-3 rounded-md px-2 py-1.5 transition-colors duration-300',
-        highlighted && 'bg-primary-container/60 text-on-primary-container')}
+      className={cn('flex items-start gap-3 rounded-md px-2 py-1.5 transition-colors duration-300 ease-(--ease-out-expo)',
+        highlighted && 'bg-accent text-accent-foreground')}
     >
       <time className="w-12 shrink-0 pt-[0.4em] text-xs text-muted-foreground tabular-nums">{fmtTime(seg.t)}</time>
       <div className="min-w-0 flex-1">
-        {seg.speaker != null && <div className="text-xs font-medium text-primary">話者{seg.speaker}</div>}
+        {seg.speaker != null && <div className="text-xs font-medium text-muted-foreground">話者{seg.speaker}</div>}
         <p
           className={cn('leading-relaxed break-words transition-opacity', dim && !highlighted && 'opacity-75')}
           style={{ fontSize: 'var(--transcript-size, 18px)' }}
@@ -153,5 +153,5 @@ function SegmentRow({ seg, highlighted, dim, query }: { seg: Segment; highlighte
 
 function Highlight({ text, query }: { text: string; query: string }) {
   const parts = text.split(new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
-  return <>{parts.map((p, i) => (i % 2 ? <mark key={i} className="rounded-sm bg-primary-container px-0.5 text-on-primary-container">{p}</mark> : p))}</>;
+  return <>{parts.map((p, i) => (i % 2 ? <mark key={i} className="rounded-sm bg-primary px-0.5 text-primary-foreground">{p}</mark> : p))}</>;
 }
