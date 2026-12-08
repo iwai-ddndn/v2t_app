@@ -1,3 +1,4 @@
+import { secretInputProps } from '@/lib/secret-input';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AlertCircle, Check, ChevronRight, Download, ExternalLink, Eye, EyeOff, FlaskConical, Loader2, LogOut, Monitor, Moon, Sun, Trash2 } from 'lucide-react';
@@ -232,7 +233,7 @@ function SecretField({ id, label, value, onChange, placeholder, help, hint, veri
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (dirty && !saving) void save(); }}>
         <div className="relative flex-1">
-          <Input id={id} type={show ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={verify ? draft : value} placeholder={placeholder}
+          <Input id={id} {...secretInputProps(show)} value={verify ? draft : value} placeholder={placeholder}
             onChange={(e) => { if (verify) { setDraft(e.target.value); setResult(null); } else onChange(e.target.value); }} className="pr-10"
             aria-describedby={result ? `${id}-result` : undefined} aria-invalid={result?.status === 'invalid' || undefined} />
           <Button type="button" variant="ghost" size="icon-sm" className="absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground" aria-label={show ? 'キーを隠す' : 'キーを表示'} onClick={() => setShow(!show)}>
