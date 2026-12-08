@@ -27,6 +27,7 @@ import { back, navigate } from '@/hooks/use-route';
 import { downloadText } from '@/lib/share';
 import { cn } from '@/lib/utils';
 import { checkRelay } from '@/lib/minutes';
+import { TransferSection } from '@/components/transfer-section';
 
 export function SettingsScreen() {
   const s = useSettings();
@@ -100,6 +101,8 @@ export function SettingsScreen() {
             </ToggleGroup>
           </Field>
         </Section>
+
+        <TransferSection />
 
         <Advanced />
 

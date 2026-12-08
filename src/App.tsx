@@ -7,6 +7,7 @@ import { SettingsScreen } from '@/screens/settings';
 import { HistoryDetailScreen, HistoryScreen } from '@/screens/history';
 import { LabScreen } from '@/screens/lab';
 import { Onboarding } from '@/screens/onboarding';
+import { ImportScreen } from '@/screens/import';
 
 export default function App() {
   useApplyTheme();
@@ -14,7 +15,9 @@ export default function App() {
   const onboarded = useSettings((s) => s.onboarded);
 
   let screen;
-  if (!onboarded) screen = <Onboarding />;
+  // 設定の受け取りは、初回セットアップ前でも開けるようにする
+  if (route.startsWith('/import/')) screen = <ImportScreen code={route.slice(8)} />;
+  else if (!onboarded) screen = <Onboarding />;
   else if (route === '/settings') screen = <SettingsScreen />;
   else if (route === '/history') screen = <HistoryScreen />;
   else if (route.startsWith('/history/')) screen = <HistoryDetailScreen id={decodeURIComponent(route.slice(9))} />;
