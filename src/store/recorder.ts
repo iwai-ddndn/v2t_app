@@ -147,8 +147,8 @@ export const useRecorder = create<RecorderStore>((set, get) => ({
 }));
 
 /** 記録を終了して履歴へ。新しい記録を始める */
-export function endSession() {
-  const ended = useSessions.getState().endCurrent();
+export function endSession(opts?: { keepEmptyTitle?: boolean }) {
+  const ended = useSessions.getState().endCurrent(opts);
   ring = null; base = 0;
   useRecorder.setState({ state: 'idle', elapsed: 0, notice: null });
   return ended;

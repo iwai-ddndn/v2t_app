@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ChevronRight, Copy, Flag, MoreVertical, Pencil, Search, Share2, Trash2, X, FileText } from 'lucide-react';
+import { ChevronRight, Copy, Flag, MoreVertical, Pencil, Search, Share2, Trash2, X, FileText, Send, Sparkles } from 'lucide-react';
 import { TopAppBar } from '@/components/top-app-bar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,8 @@ import { shareText } from '@/lib/share';
 import { autoTitle, sessionUsd, useSessions, type Session } from '@/store/sessions';
 import { useSettings } from '@/store/settings';
 import { back, navigate } from '@/hooks/use-route';
+import { pushToNotion, summarizeSession } from '@/store/finalize';
+import { relayReady } from '@/lib/minutes';
 
 export function HistoryScreen() {
   const history = useSessions((s) => s.history);
@@ -68,6 +70,8 @@ export function HistoryScreen() {
 export function HistoryDetailScreen({ id }: { id: string }) {
   const session = useSessions((s) => (s.current.id === id ? s.current : s.history.find((h) => h.id === id)));
   const yen = useSettings((s) => s.yenPerUsd);
+  const canAi = useSettings((s) => Boolean(s.openaiKey));
+  const canNotion = useSettings((s) => relayReady(s));
   const [q, setQ] = useState('');
   const [searching, setSearching] = useState(false);
   const [rename, setRename] = useState(false);
@@ -83,6 +87,19 @@ export function HistoryDetailScreen({ id }: { id: string }) {
   const title = session.title || autoTitle(session);
   const segs = q.trim() ? session.segments.filter((s) => s.text.toLowerCase().includes(q.trim().toLowerCase())) : session.segments;
 
+  const onNotion = () => {
+    const t = toast.loading('Notion に送っています…');
+    pushToNotion(session.id)
+      .then((url) => toast.success('Notion に記録しました', { id: t, action: { label: '開く', onClick: () => window.open(url, '_blank', 'noopener') } }))
+      .catch((e) => toast.error('Notion に記録できませんでした', { id: t, description: e instanceof Error ? e.message : String(e) }));
+  };
+  const onSummarize = () => {
+    const t = toast.loading('AI がまとめています…');
+    summarizeSession(session.id, { force: true })
+      .then(() => toast.success('まとめ直しました', { id: t }))
+      .catch((e) => toast.error('まとめられませんでした', { id: t, description: e instanceof Error ? e.message : String(e) }));
+  };
+
   const onDelete = () => {
     const removed: Session = session;
     useSessions.getState().remove(session.id);
@@ -97,7 +114,12 @@ export function HistoryDetailScreen({ id }: { id: string }) {
         title={
           <div className="min-w-0">
             <h1 className="truncate text-[22px] leading-7">{title}</h1>
-            <p className="truncate text-xs text-muted-foreground">{fmtDate(session.createdAt)} · {fmtDuration(session.durationSec)} · {fmtYen(sessionUsd(session), yen)}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {fmtDate(session.createdAt)} · {fmtDuration(session.durationSec)} · {fmtYen(sessionUsd(session), yen)}
+              {session.notion?.status === 'sent' && session.notion.url && <> · <a className="text-primary underline-offset-4 hover:underline" href={session.notion.url} target="_blank" rel="noreferrer">Notion に記録済み</a></>}
+              {session.notion?.status === 'sending' && ' · Notion に送信中'}
+              {session.notion?.status === 'failed' && <span className="text-destructive"> · Notion に未記録</span>}
+            </p>
           </div>
         }
         actions={<>
@@ -108,6 +130,8 @@ export function HistoryDetailScreen({ id }: { id: string }) {
               <DropdownMenuItem onSelect={async () => { const r = await shareText(title, toPlainText(session.segments, true)); if (r === 'downloaded') toast('テキストを保存しました'); }}><Share2 />書き出す・共有</DropdownMenuItem>
               <DropdownMenuItem onSelect={async () => { await navigator.clipboard.writeText(toPlainText(session.segments, true)); toast('全文をコピーしました'); }}><Copy />全文をコピー</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setRename(true)}><Pencil />名前を変更</DropdownMenuItem>
+              {canAi && <DropdownMenuItem onSelect={onSummarize}><Sparkles />{session.minutes ? 'AI でまとめ直す' : 'AI でまとめる'}</DropdownMenuItem>}
+              {canNotion && <DropdownMenuItem onSelect={onNotion}><Send />{session.notion?.status === 'sent' ? 'Notion にもう一度送る' : 'Notion に送る'}</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 />削除</DropdownMenuItem>
             </DropdownMenuContent>

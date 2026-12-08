@@ -1,0 +1,13 @@
+name = "v2t-notion"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# 事業ハブ > 議事録 のデータソース
+NOTION_DATA_SOURCE_ID = "4309ea56-da20-8193-963f-000bb1f3bc34"
+# アプリの配信元(開発中の localhost も含める)
+ALLOWED_ORIGINS = "https://iwai-ddndn.github.io,http://localhost:5173"
+
+# 秘密の値はファイルに書かず、次のコマンドで登録する
+#   npx wrangler secret put NOTION_TOKEN
+#   npx wrangler secret put RELAY_SECRET

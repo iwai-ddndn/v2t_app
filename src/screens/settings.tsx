@@ -26,6 +26,7 @@ import { useRecorder } from '@/store/recorder';
 import { back, navigate } from '@/hooks/use-route';
 import { downloadText } from '@/lib/share';
 import { cn } from '@/lib/utils';
+import { checkRelay } from '@/lib/minutes';
 
 export function SettingsScreen() {
   const s = useSettings();
@@ -84,6 +85,8 @@ export function SettingsScreen() {
             help={<a className="inline-flex h-12 items-center gap-1 text-primary underline-offset-4 hover:underline" href="https://soniox.com" target="_blank" rel="noreferrer">アカウントを作る<ExternalLink className="size-3.5" /></a>} />
         </Section>
 
+        <MinutesSection />
+
         <Section title="表示">
           <Field label={`文字の大きさ ${s.fontSize}px`} htmlFor="font">
             <Slider id="font" min={14} max={28} step={1} value={[s.fontSize]} onValueChange={([v]) => s.set({ fontSize: v })} aria-label="文字の大きさ" />
@@ -126,6 +129,34 @@ function Section({ title, description, children }: { title: string; description?
       </CardHeader>
       <CardContent className="grid gap-5">{children}</CardContent>
     </Card>
+  );
+}
+
+function MinutesSection() {
+  const s = useSettings();
+  const [checking, setChecking] = useState(false);
+  const onCheck = async () => {
+    setChecking(true);
+    try { toast.success(`つながりました: 書き込み先「${await checkRelay(s)}」`); }
+    catch (e) { toast.error('つながりませんでした', { description: e instanceof Error ? e.message : String(e) }); }
+    finally { setChecking(false); }
+  };
+  return (
+    <Section title="終了後のまとめと Notion 連携" description="記録を終了して保存したあとに行う処理です。">
+      <SwitchRow id="ai-minutes" label="AI でタイトル・要点・ToDo をまとめる"
+        hint={s.openaiKey ? '終了時にタイトルを空欄にしておくと、AI が内容から付けます。1回あたり 0.1〜1 円ほどです。' : 'OpenAI の API キーを入れると使えます。'}
+        checked={s.aiMinutes} onChange={(v) => s.set({ aiMinutes: v })} />
+      <Separator />
+      <Field label="中継の URL" htmlFor="relay-url" hint="Notion の議事録へ書き込む中継(Cloudflare Workers)のアドレスです。">
+        <Input id="relay-url" type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://v2t-notion.<名前>.workers.dev"
+          value={s.notionRelayUrl} onChange={(e) => s.set({ notionRelayUrl: e.target.value.trim() })} />
+      </Field>
+      <SecretField id="relay-secret" label="合言葉" value={s.notionRelaySecret} onChange={(v) => s.set({ notionRelaySecret: v.trim() })}
+        hint="中継に登録した合言葉(RELAY_SECRET)と同じものを入れます。この端末のブラウザ内にだけ保存されます。" />
+      <SwitchRow id="notion-auto" label="終了したら自動で Notion に送る" hint="オフにすると、履歴の「︙ → Notion に送る」で手動で送ります。"
+        checked={s.notionAuto} onChange={(v) => s.set({ notionAuto: v })} />
+      <div><Button variant="outline" disabled={checking || !s.notionRelayUrl || !s.notionRelaySecret} onClick={onCheck}>{checking ? '確認しています…' : '接続を確認'}</Button></div>
+    </Section>
   );
 }
 

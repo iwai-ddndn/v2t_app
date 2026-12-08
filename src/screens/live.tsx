@@ -17,6 +17,8 @@ import { EngineOptions, ENGINE_META } from '@/components/engine-options';
 import { fmtDate, fmtTime, fmtYen } from '@/lib/format';
 import { MODELS } from '@/lib/engines/openai';
 import { endSession, nowElapsed, useRecorder } from '@/store/recorder';
+import { finalizeSession } from '@/store/finalize';
+import { relayReady } from '@/lib/minutes';
 import { autoTitle, sessionUsd, useSessions } from '@/store/sessions';
 import { useSettings } from '@/store/settings';
 import { navigate } from '@/hooks/use-route';
@@ -229,25 +231,40 @@ function EngineSheet({ open, onOpenChange, locked }: { open: boolean; onOpenChan
 function EndDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const current = useSessions((s) => s.current);
   const [title, setTitle] = useState('');
-  useEffect(() => { if (open) setTitle(current.title || autoTitle(current)); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const aiTitle = useSettings((s) => s.aiMinutes && Boolean(s.openaiKey));
+  const notion = useSettings((s) => s.notionAuto && relayReady(s));
+  // AI がタイトルを付けるときは空欄で始め、入力されたときだけそれを使う
+  useEffect(() => { if (open) setTitle(current.title || (aiTitle ? '' : autoTitle(current))); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>記録を終了しますか?</DialogTitle>
-          <DialogDescription>この記録は履歴に保存され、次の録音は新しい記録になります。</DialogDescription>
+          <DialogDescription>
+            この記録は履歴に保存され、次の録音は新しい記録になります。
+            {(aiTitle || notion) && <>保存後に{aiTitle && 'AI がタイトル・要点・ToDo をまとめ'}{aiTitle && notion && '、'}{notion && 'Notion の議事録に記録'}します。</>}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
           <Label htmlFor="end-title">タイトル</Label>
-          <Input id="end-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+          <Input id="end-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus
+            placeholder={aiTitle ? '空欄なら AI が内容から付けます' : autoTitle(current)} />
         </div>
         <DialogFooter>
           <Button variant="text" onClick={() => onOpenChange(false)}>キャンセル</Button>
           <Button variant="text" onClick={() => {
             if (title.trim()) useSessions.getState().rename(current.id, title.trim());
-            const ended = endSession();
+            const ended = endSession({ keepEmptyTitle: aiTitle });
             onOpenChange(false);
-            if (ended) toast('履歴に保存しました', { action: { label: '開く', onClick: () => navigate(`/history/${ended.id}`) } });
+            if (!ended) return;
+            const open = { label: '開く', onClick: () => navigate(`/history/${ended.id}`) };
+            if (!aiTitle && !notion) { toast('履歴に保存しました', { action: open }); return; }
+            const id = toast.loading('履歴に保存しました。仕上げています…');
+            void finalizeSession(ended.id).then((r) => {
+              const done = [r.titled && `「${r.titled}」と名前を付けました`, r.notionUrl && 'Notion に記録しました'].filter(Boolean).join('。');
+              if (r.errors.length) toast.error(`${done ? `${done}。` : ''}うまくいかなかった処理があります`, { id, description: r.errors.join(' / '), action: open });
+              else toast.success(done || '履歴に保存しました', { id, action: open });
+            });
           }}><Check />終了して保存</Button>
         </DialogFooter>
       </DialogContent>

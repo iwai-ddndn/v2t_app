@@ -2,6 +2,18 @@ import { create } from 'zustand';
 
 export interface Segment { id: string; t: number; text: string; speaker?: string | number | null }
 export interface Usage { sec: number; rate: number; usd?: number }
+export type MeetingKind = '社内' | '取引先' | '1on1' | 'その他';
+/** 終了時に AI がまとめた議事録 */
+export interface Minutes {
+  title: string;
+  kind: MeetingKind;
+  participants: string[];
+  summary: string[];
+  decisions: string[];
+  todos: { text: string; due: string | null }[];
+}
+/** Notion への記録状況 */
+export interface NotionState { status: 'sending' | 'sent' | 'failed'; url?: string; error?: string; at: string }
 export interface Session {
   id: string;
   createdAt: string;
@@ -12,12 +24,15 @@ export interface Session {
   usage: Record<string, Usage>;
   /** これまでの録音時間(秒) */
   durationSec: number;
+  minutes?: Minutes;
+  notion?: NotionState;
 }
 
 const KEY = 'v2t.sessions.v3';
 
 export const newSession = (): Session => ({
-  id: `s${Date.now().toString(36)}`, createdAt: new Date().toISOString(), title: '',
+  // 同じミリ秒に作っても重ならないよう、乱数を足す
+  id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, createdAt: new Date().toISOString(), title: '',
   segments: [], flags: [], usage: {}, durationSec: 0,
 });
 
@@ -70,8 +85,11 @@ interface SessionStore extends Persisted {
   toggleFlag: (t: number) => boolean;
   addUsage: (name: string, u: Partial<Usage> & { rate?: number }) => void;
   setDuration: (sec: number) => void;
-  endCurrent: () => Session | null;
+  /** keepEmptyTitle: AI があとでタイトルを付けるので、空のまま残す */
+  endCurrent: (opts?: { keepEmptyTitle?: boolean }) => Session | null;
   rename: (id: string, title: string) => void;
+  /** 履歴の記録に議事録・Notion の状況などを書き足す */
+  patch: (id: string, p: Partial<Pick<Session, 'title' | 'minutes' | 'notion'>>) => void;
   remove: (id: string) => void;
   restore: (s: Session) => void;
 }
@@ -104,16 +122,19 @@ export const useSessions = create<SessionStore>((set, get) => {
       return { current: { ...current, usage: { ...current.usage, [name]: { sec: prev.sec + (u.sec || 0), rate: u.rate ?? prev.rate, usd: (prev.usd || 0) + (u.usd || 0) } } } };
     }),
     setDuration: (sec) => update(({ current }) => ({ current: { ...current, durationSec: sec } })),
-    endCurrent: () => {
+    endCurrent: ({ keepEmptyTitle = false } = {}) => {
       const { current, history } = get();
       if (!current.segments.length) { update(() => ({ current: newSession() })); return null; }
-      const ended = { ...current, title: current.title || autoTitle(current) };
+      const ended = { ...current, title: current.title || (keepEmptyTitle ? '' : autoTitle(current)) };
       update(() => ({ current: newSession(), history: [ended, ...history].slice(0, 100) }));
       return ended;
     },
     rename: (id, title) => update(({ current, history }) => current.id === id
       ? { current: { ...current, title } }
       : { history: history.map((h) => (h.id === id ? { ...h, title } : h)) }),
+    patch: (id, p) => update(({ current, history }) => current.id === id
+      ? { current: { ...current, ...p } }
+      : { history: history.map((h) => (h.id === id ? { ...h, ...p } : h)) }),
     remove: (id) => update(({ history }) => ({ history: history.filter((h) => h.id !== id) })),
     restore: (s) => update(({ history }) => ({ history: [s, ...history.filter((h) => h.id !== s.id)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) })),
   };
