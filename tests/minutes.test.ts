@@ -71,8 +71,9 @@ describe('終了後の仕上げ', () => {
     const saved = useSessions.getState().history[0];
     expect(saved.title).toBe('リリース確認');
     expect(saved.notion).toMatchObject({ status: 'sent', url: 'https://notion.so/p' });
-    expect(calls[1].url).toBe('https://relay.example/minutes');
-    expect(new Headers(calls[1].init.headers).get('Authorization')).toBe('Bearer secret');
+    const sent = calls.find((c) => c.url.endsWith('/minutes'))!;
+    expect(sent.url).toBe('https://relay.example/minutes');
+    expect(new Headers(sent.init.headers).get('Authorization')).toBe('Bearer secret');
   });
   test('自分で付けたタイトルは変えない。失敗しても記録は残り、状況が分かる', async () => {
     useSettings.getState().set({ openaiKey: 'k', aiMinutes: true, notionAuto: true, notionRelayUrl: 'https://relay.example', notionRelaySecret: 'secret' });

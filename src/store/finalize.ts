@@ -1,5 +1,5 @@
 // 記録を終えたあとの仕上げ: AI で議事録をまとめ(タイトルが空なら付ける)、Notion に送る
-import { generateMinutes, relayReady, sendToNotion } from '@/lib/minutes';
+import { generateMinutes, matchCalendar, relayReady, sendToNotion, type CalendarMatch } from '@/lib/minutes';
 import { getSettings } from '@/store/settings';
 import { autoTitle, useSessions, type Session } from '@/store/sessions';
 
@@ -24,6 +24,11 @@ export async function summarizeSession(id: string, { force = false } = {}): Prom
   return latestTitle ? undefined : minutes.title || undefined;
 }
 
+/** 名前が自動で付いたもの(空・AI の見出し・最初の発言)なら true。自分で付けた名前は予定名で上書きしない */
+export function titleIsAuto(session: Session): boolean {
+  return !session.title || session.title === session.minutes?.title || session.title === autoTitle(session);
+}
+
 export async function pushToNotion(id: string): Promise<string> {
   const s = getSettings();
   const session = find(id);
@@ -31,7 +36,17 @@ export async function pushToNotion(id: string): Promise<string> {
   if (!relayReady(s)) throw new Error('設定の「Notion 連携」で中継の URL と合言葉を入れてください');
   useSessions.getState().patch(id, { notion: { status: 'sending', at: new Date().toISOString() } });
   try {
-    const url = await sendToNotion(session, s);
+    // カレンダーの予定と照らし合わせる。うまくいかなくても議事録は送る(「未照合」になり、翌朝のタスクが拾う)
+    let calendar: CalendarMatch | undefined;
+    try { calendar = await matchCalendar(session, s); } catch { calendar = undefined; }
+    let sending = session;
+    const hit = calendar?.status === '一致' ? calendar.events[0] : undefined;
+    if (hit && titleIsAuto(session)) {
+      // 自分で付けた名前でなければ、予定名を会議名にする
+      useSessions.getState().patch(id, { title: hit.title });
+      sending = { ...session, title: hit.title };
+    }
+    const url = await sendToNotion(sending, s, calendar);
     useSessions.getState().patch(id, { notion: { status: 'sent', url, at: new Date().toISOString() } });
     return url;
   } catch (e) {

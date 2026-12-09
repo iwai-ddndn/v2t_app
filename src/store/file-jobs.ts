@@ -47,8 +47,8 @@ export const useFileJob = create<FileJobStore>((set, get) => ({
         onProgress: (done, total) => set({ job: { state: 'transcribing', name, done, total, durationSec } }),
       });
       if (!r.segments.length) throw new Error('文字にできる発言がありませんでした');
-      // 録音した日時に近いので、ファイルの更新日時を記録の日時にする
-      const at = file.lastModified ? new Date(file.lastModified) : new Date();
+      // ファイルの更新日時はふつう録音を止めた時刻なので、長さの分さかのぼって開始時刻にする(カレンダーの照合に使う)
+      const at = new Date((file.lastModified || Date.now()) - durationSec * 1000);
       const session: Session = {
         ...newSession(),
         createdAt: at.toISOString(),

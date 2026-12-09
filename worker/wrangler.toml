@@ -11,3 +11,4 @@ ALLOWED_ORIGINS = "https://iwai-ddndn.github.io,http://localhost:5173"
 # 秘密の値はファイルに書かず、次のコマンドで登録する
 #   npx wrangler secret put NOTION_TOKEN
 #   npx wrangler secret put RELAY_SECRET
+#   npx wrangler secret put CALENDAR_ICS_URL   (任意。Google カレンダーの「iCal 形式の非公開アドレス」。送信時に予定と照合する)
