@@ -6,9 +6,12 @@
 // 秘密の値(wrangler secret put で登録):
 //   NOTION_TOKEN   … Notion の内部インテグレーションのトークン
 //   RELAY_SECRET   … アプリの設定に入れる合言葉(24文字以上を推奨)
+//   CALENDAR_ICS_URL … (任意)Google カレンダーの「iCal 形式の非公開アドレス」。あれば送信時に予定と照合する
 // 設定値(wrangler.toml の [vars]):
 //   NOTION_DATA_SOURCE_ID … 議事録データソースの ID
 //   ALLOWED_ORIGINS       … 呼び出しを許すアプリの配信元(カンマ区切り)
+
+import { lookupCalendar } from './calendar.js';
 
 const NOTION_VERSION = '2025-09-03';
 const CHUNK = 1900; // rich_text 1 要素の上限(2000字)に余裕を持たせる
@@ -28,6 +31,13 @@ export default {
       if (request.method === 'GET' && url.pathname === '/health') {
         const ds = await notion(env, 'GET', `/data_sources/${env.NOTION_DATA_SOURCE_ID}`);
         return json({ ok: true, database: (ds.title || []).map((t) => t.plain_text).join('') || ds.id });
+      }
+      if (request.method === 'POST' && url.pathname === '/calendar') {
+        // 録音の時間に当てはまる予定を探す。重い処理なので議事録の作成とは別のリクエストにしている
+        const body = await request.json().catch(() => ({}));
+        const start = Date.parse(body.start), end = Date.parse(body.end);
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return json({ error: '録音の時刻が読めません' }, 400);
+        return json(await lookupCalendar(env, start, end));
       }
       if (request.method === 'POST' && url.pathname === '/minutes') {
         const body = await request.json();
@@ -118,20 +128,35 @@ export function buildPage(env, b) {
   const kind = KINDS.includes(b.kind) ? b.kind : 'その他';
   const start = new Date(b.startedAt || Date.now());
   const end = new Date(start.getTime() + Math.max(0, Number(b.durationSec) || 0) * 1000);
+  const cal = calendarOf(b.calendar);
+  const hit = cal.status === '一致' ? cal.events[0] : null;
+  // 参加者は予定の出席者を先に、AI が発言から拾った名前を後に並べる(重複は除く)
+  const participants = [...new Set([...(hit ? hit.attendees : []), ...strs(b.participants)])];
+  const calText = calendarText(cal);
 
   const properties = {
     会議名: { title: text(b.title || '会議') },
     日時: { date: { start: start.toISOString(), ...(end > start ? { end: end.toISOString() } : {}) } },
     種別: { select: { name: kind } },
-    参加者: { rich_text: text(strs(b.participants).join('、')) },
-    カレンダー照合: { select: { name: '未照合' } },
+    参加者: { rich_text: text(participants.join('、')) },
+    カレンダー照合: { select: { name: cal.status } },
+    ...(calText ? { カレンダー予定: { rich_text: text(calText) } } : {}),
     文字起こし元: { select: { name: '会議メモ' } },
     決定事項: { rich_text: text(decisions.map((d) => `・${d}`).join('\n')) },
     ToDo: { rich_text: text(todos.map((t) => `・${todoText(t)}`).join('\n')) },
     記録者: { select: { name: '自分' } },
   };
 
-  const children = [block('heading_2', '要点')];
+  const children = [];
+  if (hit) {
+    children.push(block('heading_2', 'カレンダーの予定'));
+    children.push(block('bulleted_list_item', `${hit.title}(${span(hit.start, hit.end)})`));
+    if (hit.location) children.push(block('bulleted_list_item', `場所: ${hit.location}`));
+    if (hit.attendees.length) children.push(block('bulleted_list_item', `出席者: ${hit.attendees.join('、')}`));
+    if (b.aiTitle && b.aiTitle !== b.title) children.push(block('bulleted_list_item', `AI が付けた見出し: ${b.aiTitle}`));
+    if (hit.description) children.push(...chunks(hit.description).map((c) => block('quote', c)));
+  }
+  children.push(block('heading_2', '要点'));
   children.push(...(summary.length ? summary.map((s) => block('bulleted_list_item', s)) : [block('paragraph', '(なし)')]));
   children.push(block('heading_2', '決定事項'));
   children.push(...(decisions.length ? decisions.map((s) => block('bulleted_list_item', s)) : [block('paragraph', '(なし)')]));
@@ -147,6 +172,34 @@ export function buildPage(env, b) {
     properties,
     children,
   };
+}
+
+// ---- カレンダー照合の結果 ----
+
+const CAL_STATUSES = ['一致', '候補複数', '該当なし', '未照合'];
+
+/** アプリから届いた照合結果を確かめる(なければ未照合。翌朝の取り込みタスクが拾う) */
+function calendarOf(c) {
+  if (!c || !CAL_STATUSES.includes(c.status)) return { status: '未照合', events: [] };
+  const events = (Array.isArray(c.events) ? c.events : []).filter((e) => e && e.title && !Number.isNaN(Date.parse(e.start))).map((e) => ({
+    title: String(e.title).slice(0, 200),
+    start: e.start,
+    end: Number.isNaN(Date.parse(e.end)) ? e.start : e.end,
+    location: String(e.location || '').slice(0, 300),
+    attendees: strs(e.attendees).slice(0, 50),
+    description: String(e.description || '').slice(0, 1500),
+  }));
+  if (c.status === '一致' && !events.length) return { status: '未照合', events: [] };
+  return { status: c.status, events };
+}
+
+const jst = (iso, opts) => new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', ...opts }).format(new Date(iso));
+export const span = (a, b) => `${jst(a, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}〜${jst(b, { hour: '2-digit', minute: '2-digit' })}`;
+
+export function calendarText(cal) {
+  if (cal.status === '一致' || cal.status === '候補複数') return cal.events.map((e) => `${e.title}(${span(e.start, e.end)})`).join(' / ');
+  if (cal.status === '該当なし') return '録音の前後30分に会議の予定なし';
+  return '';
 }
 
 async function createMinutesPage(env, b) {

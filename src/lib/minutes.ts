@@ -78,10 +78,31 @@ export const relayReady = (s: RelaySettings) => Boolean(s.notionRelayUrl.trim() 
 
 const endpoint = (s: RelaySettings, path: string) => `${s.notionRelayUrl.trim().replace(/\/+$/, '')}${path}`;
 
+export type CalendarStatus = '一致' | '候補複数' | '該当なし' | '未照合';
+export interface CalendarEvent { title: string; start: string; end: string; location: string; attendees: string[]; description: string }
+export interface CalendarMatch { status: CalendarStatus; events: CalendarEvent[]; note?: string }
+
+/** 録音の時間に当てはまるカレンダーの予定を中継に探してもらう */
+export async function matchCalendar(session: Session, s: RelaySettings): Promise<CalendarMatch> {
+  const start = new Date(session.createdAt);
+  const end = new Date(start.getTime() + Math.max(0, session.durationSec) * 1000);
+  const res = await fetch(endpoint(s, '/calendar'), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${s.notionRelaySecret.trim()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ start: start.toISOString(), end: end.toISOString() }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error || `中継 ${res.status}`);
+  if (!['一致', '候補複数', '該当なし', '未照合'].includes(j.status) || !Array.isArray(j.events)) throw new Error('中継の照合結果が読めません');
+  return j as CalendarMatch;
+}
+
 /** 中継に送る中身。中継側はこれを Notion「議事録」のページに組み立てる */
-export function buildRelayPayload(session: Session) {
+export function buildRelayPayload(session: Session, calendar?: CalendarMatch) {
   const m = session.minutes;
   return {
+    calendar,
+    aiTitle: m?.title || '',
     id: session.id,
     title: session.title || m?.title || '会議',
     startedAt: session.createdAt,
@@ -96,11 +117,11 @@ export function buildRelayPayload(session: Session) {
   };
 }
 
-export async function sendToNotion(session: Session, s: RelaySettings): Promise<string> {
+export async function sendToNotion(session: Session, s: RelaySettings, calendar?: CalendarMatch): Promise<string> {
   const res = await fetch(endpoint(s, '/minutes'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${s.notionRelaySecret.trim()}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(buildRelayPayload(session)),
+    body: JSON.stringify(buildRelayPayload(session, calendar)),
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error || `中継 ${res.status}`);
