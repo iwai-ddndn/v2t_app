@@ -4,6 +4,7 @@ import * as WebSpeech from '@/lib/engines/webspeech';
 import * as OpenAI from '@/lib/engines/openai';
 import * as Soniox from '@/lib/engines/soniox';
 import type { Engine, EngineCallbacks, EngineId } from '@/lib/engines/types';
+import * as Native from '@/lib/native';
 import { getSettings } from './settings';
 import { useSessions } from './sessions';
 
@@ -33,9 +34,10 @@ interface RecorderStore {
 }
 
 const ENGINES: Record<EngineId, (cb: EngineCallbacks) => Engine> = {
+  // iPhone アプリの中では OpenAI・Soniox の録音をアプリ側に任せる(画面を消しても止まらない)
   webspeech: (cb) => WebSpeech.create(getSettings(), cb),
-  openai: (cb) => OpenAI.create(getSettings(), cb),
-  soniox: (cb) => Soniox.create(getSettings(), cb),
+  openai: (cb) => (Native.nativeSupports('openai') ? Native.create(getSettings(), cb) : OpenAI.create(getSettings(), cb)),
+  soniox: (cb) => (Native.nativeSupports('soniox') ? Native.create(getSettings(), cb) : Soniox.create(getSettings(), cb)),
 };
 
 // 実行時の参照(React の状態にしないもの)
@@ -49,7 +51,16 @@ let wakeLock: { release(): Promise<void> } | null = null;
 
 export const getRing = () => ring;
 /** 現在の経過秒(store の elapsed は 1 秒ごとにしか更新されないため、正確な値はこちら) */
-export const nowElapsed = () => base + (startedAt ? (performance.now() - startedAt) / 1000 : 0);
+// 壁時計で測る(iPhone アプリで画面を消している間、ページが止まっていても経過時間がずれないように)
+export const nowElapsed = () => base + (startedAt ? (Date.now() - startedAt) / 1000 : 0);
+
+// 5 秒以上ほぼ無音なら案内を出す(1 回だけ)
+let quiet = 0;
+function meter(db: number, speech: boolean) {
+  useRecorder.setState({ level: { db, speech } });
+  quiet = db < -55 ? quiet + 1 : 0;
+  if (quiet === 50 && !useRecorder.getState().notice) useRecorder.setState({ notice: { kind: 'quiet' } });
+}
 
 async function requestWake() {
   try {
@@ -92,22 +103,19 @@ export const useRecorder = create<RecorderStore>((set, get) => ({
         if (engine) sessions().addUsage(engine.info.name, { sec, rate: engine.info.costPerMin });
       },
     };
+    quiet = 0;
     try {
       engine = ENGINES[settings.engine](cb);
       if (engine.info.needsMic) {
         ring = ring && sessions().current.durationSec > 0 ? ring : new RingBuffer(settings.ringMinutes * 60);
-        const meter = new Vad();
-        let quiet = 0;
+        const vad = new Vad();
         const r = ring;
         const eng = engine;
         input = await openInput((pcm) => {
           r.push(pcm);
           eng.feed(pcm);
-          const v = meter.push(pcm);
-          set({ level: { db: v.levelDb, speech: v.speech } });
-          // 5 秒以上ほぼ無音なら案内を出す(1 回だけ)
-          quiet = v.levelDb < -55 ? quiet + 1 : 0;
-          if (quiet === 50 && !get().notice) set({ notice: { kind: 'quiet' } });
+          const v = vad.push(pcm);
+          meter(v.levelDb, v.speech);
         }, {
           source: settings.inputSource,
           onEnded: () => { if (get().state === 'recording') set({ notice: { kind: 'share-ended' } }); },
@@ -120,7 +128,7 @@ export const useRecorder = create<RecorderStore>((set, get) => ({
       set({ state: base > 0 ? 'paused' : 'idle', notice: { kind: 'error', message: (e as Error).message } });
       return;
     }
-    startedAt = performance.now();
+    startedAt = Date.now();
     set({ state: 'recording', engineName: engine.info.name });
     requestWake();
     const rate = engine.info.costPerMin;
@@ -159,4 +167,35 @@ if (typeof document !== 'undefined') {
     if (useRecorder.getState().state !== 'recording') return;
     if (document.visibilityState === 'visible') requestWake();
   });
+}
+
+// iPhone アプリの中: アプリ側の録音から届くイベントを受け取る。
+// 停止後や、裏にいる間にページが読み込み直された後に届いた文字起こしも、今の記録に入れる
+if (Native.isNativeApp()) {
+  Native.listen((e) => {
+    const rec = useRecorder.getState();
+    if (e.type === 'segment') useSessions.getState().addSegment({ t: e.t, text: e.text, speaker: e.speaker ?? null });
+    else if (e.type === 'level') { if (rec.state === 'recording') meter(e.db, e.speech); }
+    else if (e.type === 'interim') {
+      const m = e.text.match(/^…文字起こし中\((\d+)件\)$/);
+      if (m) useRecorder.setState({ pending: Number(m[1]), interim: '' });
+      else useRecorder.setState({ interim: e.text, pending: e.text ? rec.pending : 0 });
+    } else if (e.type === 'status' && /失敗|エラー|切断|正しくありません|許可されていません/.test(e.text)) {
+      useRecorder.setState({ notice: { kind: 'error', message: e.text } });
+    }
+  });
+  // ページを開いたときにアプリ側で録音が続いていたら(裏でページが読み込み直された場合)、録音中の表示に戻す
+  Native.call<{ running: boolean }>('hello').then((r) => {
+    if (!r?.running || useRecorder.getState().state === 'recording') return;
+    const settings = getSettings();
+    engine = Native.create({ ...settings, engine: settings.engine }, {
+      now: nowElapsed, offset: 0, onSegment: () => {}, onInterim: () => {}, onStatus: () => {}, onError: () => {},
+      onUsage: (sec) => { if (engine) useSessions.getState().addUsage(engine.info.name, { sec, rate: engine.info.costPerMin }); },
+    });
+    base = useSessions.getState().current.durationSec;
+    startedAt = Date.now();
+    useRecorder.setState({ state: 'recording', engineName: engine.info.name });
+    const rate = engine.info.costPerMin;
+    tick = setInterval(() => { const t = nowElapsed(); useRecorder.setState({ elapsed: t, liveUsd: ((t - base) / 60) * rate }); }, 1000);
+  }).catch(() => {});
 }
