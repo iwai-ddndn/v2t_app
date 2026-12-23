@@ -16,6 +16,7 @@ func parseGlossary(_ text: String) -> [String] {
 final class OpenAIEngine: TranscriptionEngine {
     private let apiKey: String, model: String, lang: String, keywords: [String], normalize: Bool
     private let offset: Double
+    private let baseURL: String
     private let cb: EngineCallbacks
     private let queue = DispatchQueue(label: "v2t.openai.chunker")
     private var chunker: Chunker!
@@ -31,7 +32,8 @@ final class OpenAIEngine: TranscriptionEngine {
     private static var legacyFields = false
 
     init(apiKey: String, model: String, lang: String, glossary: String, normalize: Bool,
-         minSec: Double, maxSec: Double, offset: Double, callbacks: EngineCallbacks) {
+         minSec: Double, maxSec: Double, offset: Double, baseURL: String = "", callbacks: EngineCallbacks) {
+        self.baseURL = baseURL.isEmpty ? "https://api.openai.com/v1" : baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         self.apiKey = apiKey; self.model = model; self.lang = lang; self.offset = offset; self.cb = callbacks
         self.keywords = parseGlossary(glossary); self.normalize = normalize
         chunker = Chunker(minSec: minSec, maxSec: maxSec) { [weak self] pcm, st, ratio in self?.enqueue(pcm, st, ratio) }
@@ -104,7 +106,7 @@ final class OpenAIEngine: TranscriptionEngine {
 
     private func transcribe(wav: Data, prompt: String) async throws -> String {
         let useNew = model.hasPrefix("gpt-transcribe") && !Self.legacyLock.withLock({ Self.legacyFields })
-        var req = URLRequest(url: URL(string: "https://api.openai.com/v1/audio/transcriptions")!)
+        var req = URLRequest(url: URL(string: "\(baseURL)/audio/transcriptions")!)
         req.httpMethod = "POST"
         req.timeoutInterval = 60
         let boundary = "v2t-\(UUID().uuidString)"

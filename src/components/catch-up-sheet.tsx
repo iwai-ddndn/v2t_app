@@ -11,6 +11,7 @@ import { fmtRange, fmtTime, toPlainText } from '@/lib/format';
 import { playPcm } from '@/lib/audio';
 import { summarize } from '@/lib/summary';
 import { getRing, nowElapsed, useRecorder } from '@/store/recorder';
+import { isNativeApp, recentPcm, ringSeconds } from '@/lib/native';
 import { useSessions } from '@/store/sessions';
 import { getSettings, useSettings } from '@/store/settings';
 import { navigate } from '@/hooks/use-route';
@@ -143,13 +144,18 @@ function SummaryPane({ text, cacheKey }: { text: string; cacheKey: string }) {
 
 function AudioPane({ range }: { range: number }) {
   const ring = getRing();
+  const native = isNativeApp();
+  // iPhone アプリでは音声をアプリ側で持っているので、たまっている秒数を聞いておく
+  const [nativeSec, setNativeSec] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const audio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => { audio.current?.pause(); }, []);
   useEffect(() => { audio.current?.pause(); setPlaying(false); setProgress(0); }, [range]);
+  useEffect(() => { if (native) ringSeconds().then(setNativeSec); }, [native, range]);
 
-  if (!ring || !ring.filled) {
+  const filledSec = native ? nativeSec : ring ? ring.filled / ring.rate : 0;
+  if (!filledSec) {
     return (
       <Alert>
         <AudioLines />
@@ -158,10 +164,11 @@ function AudioPane({ range }: { range: number }) {
       </Alert>
     );
   }
-  const seconds = Math.min(range, ring.filled / ring.rate);
-  const toggle = () => {
+  const seconds = Math.min(range, filledSec);
+  const toggle = async () => {
     if (playing) { audio.current?.pause(); setPlaying(false); return; }
-    const a = playPcm(ring.last(range));
+    const pcm = native ? await recentPcm(range) : ring!.last(range);
+    const a = playPcm(pcm);
     audio.current = a;
     a.ontimeupdate = () => setProgress(a.duration ? a.currentTime / a.duration : 0);
     a.onended = () => { setPlaying(false); setProgress(1); };
